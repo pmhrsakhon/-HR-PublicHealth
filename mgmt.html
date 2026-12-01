@@ -695,9 +695,10 @@ const MENUS=[
 {id:'hrd',t:'พัฒนาบุคลากรและศูนย์การเรียนรู้',s:'อบรม',i:'🎓'},
 {id:'survey',p:'hrd',t:'สำรวจความต้องการฝึกอบรม ปีงบประมาณ 2570',s:'สำรวจ 2570',i:'📝'},
 {id:'wel',t:'สวัสดิการและบริการ',s:'สวัสดิการ',i:'🛠️'},
+{id:'rep',t:'ดึงรายงานต่างๆ',s:'ดึงรายงาน',i:'🗃️'},
 {id:'users',t:'จัดการผู้ใช้งาน',s:'ผู้ใช้',i:'🔐'}];
 /* RBAC: สิทธิ์การมองเห็นเมนูตามบทบาท (ฝั่งจริงต้องบังคับที่ API/DB ด้วย) */
-const CAN={admin:['dash','gov','docs','dir','ps','prog','hr','hrd','wel','survey','users'],exec:['dash','gov','docs','dir','ps','prog','hr','hrd','wel','survey'],staff:['dash','gov','docs','dir','ps','prog','hr','hrd','wel','survey'],guest:['dash','gov']};
+const CAN={admin:['dash','gov','docs','dir','ps','prog','hr','hrd','wel','rep','survey','users'],exec:['dash','gov','docs','dir','ps','prog','hr','hrd','wel','rep','survey'],staff:['dash','gov','docs','dir','ps','prog','hr','hrd','wel','rep','survey'],guest:['dash','gov']};
 const SCOPE={admin:'ทั้งกอง · 149 รพ.สต. + ส่วนกลาง',exec:'ทั้งกอง · 149 รพ.สต. + ส่วนกลาง',staff:'ทั้งกอง · 149 รพ.สต. + ส่วนกลาง',guest:'ทั้งกอง · 149 รพ.สต. (ดูภาพรวมอย่างเดียว)'};
 /* ----- ปรับเมนู/สิทธิ์ตามโหมดหน้าจอ ----- */
 const MODE_ROLES={mgmt:['admin','exec','pm'],unit:['staff','admin']};   /* บทบาทที่ลงชื่อเข้าใช้ได้ในหน้านี้ */
@@ -770,7 +771,7 @@ function go(id){
 }
 function render(){
  const v=st.view;
- $('#view').innerHTML=(APP_MODE==='unit'?unitView(v):null)??(v==='dash'?dash():v==='gov'?govPage():v==='hr'?hrPage():v==='hrd'?hrdPage():v==='survey'?survey():v==='dir'?dirPage():v==='wg'?wgPage():v==='ps'?psPage():v==='prog'?progPage():v==='empsum'?empSumPage():v==='wgadjsum'?wgAdjSumPage():v==='users'?usersPage():stub(v));
+ $('#view').innerHTML=(APP_MODE==='unit'?unitView(v):null)??(v==='dash'?dash():v==='gov'?govPage():v==='hr'?hrPage():v==='hrd'?hrdPage():v==='survey'?survey():v==='dir'?dirPage():v==='wg'?wgPage():v==='ps'?psPage():v==='prog'?progPage():v==='empsum'?empSumPage():v==='wgadjsum'?wgAdjSumPage():v==='users'?usersPage():v==='rep'?repPage():stub(v));
  if(v==='survey')bindSurvey();
  if(v==='dir')bindDir();
  if(v==='wg')bindWg();
@@ -781,6 +782,21 @@ function render(){
   if(v==='empsum')bindEmpSum();
   if(v==='wgadjsum')bindWgAdjSum();
   {const ap=document.querySelector('.app');if(ap)ap.classList.toggle('wide',!!waWide&&v==='wgadjsum')}
+}
+/* ===== ดึงรายงานต่างๆ (หน้าผู้บริหาร) ===== */
+function repPage(){
+ const R=[
+  ['📊','ภาพรวมและข้อมูลเชิงลึกจาก AI','สรุปภาพรวมอัตรากำลังและข้อมูลเชิงลึกทั้งจังหวัด','dash'],
+  ['🏛️','อัตรากำลังเฉพาะข้าราชการ','วิเคราะห์อัตรากำลังเฉพาะจำนวนข้าราชการ','gov'],
+  ['👥','ข้อมูลอัตรากำลัง','รายชื่อและอัตรากำลังรายหน่วยบริการ','dir'],
+  ['🩺','สำรวจลูกจ้าง พว.วิชาชีพ แพทย์แผนไทย จพ.ทันตกรรม','ผลสำรวจตำแหน่งวิชาชีพของลูกจ้าง','ps'],
+  ['🧑‍🔧','สรุปพนักงานจ้าง/จ้างเหมาบริการ','สรุปอัตรากำลังพนักงานจ้างทุก รพ.สต.','empsum'],
+  ['💵','ปรับค่าจ้าง พกส./ลจช.','บัญชีรายละเอียดการปรับค่าจ้าง พนักงานจ้าง พกส. และ ลจช.','wgadjsum'],
+  ['📋','ความก้าวหน้าการกรอกข้อมูล','ติดตามการกรอกข้อมูลของแต่ละ รพ.สต.','prog'],
+  ['📝','สำรวจความต้องการฝึกอบรม 2570','สรุปผลการสำรวจความต้องการฝึกอบรม ปีงบประมาณ 2570','survey']
+ ];
+ const card=r=>`<div class="glass card" style="display:flex;flex-direction:column;gap:8px"><div style="font-size:1.6rem">${r[0]}</div><h2 style="margin:0">${esc(r[1])}</h2><p class="note" style="margin:0">${esc(r[2])}</p><div class="actions" style="margin-top:auto;padding-top:8px"><button class="btn" onclick="go('${r[3]}')">เปิดรายงาน</button>${r[3]==='survey'?'<button class="btn sec" onclick="xlsx()">ดาวน์โหลด Excel</button>':''}</div></div>`;
+ return `<div class="glass hero"><h1>🗃️ ดึงรายงานต่างๆ</h1><p class="sub">รวมทางลัดไปยังรายงานทั้งหมดของระบบ เลือกรายงานที่ต้องการเพื่อเปิดดูหรือดาวน์โหลด</p></div><div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${R.map(card).join('')}</div>`;
 }
 function stub(v){const m=MENUS.find(x=>x.id===v);
  return `<div class="glass hero"><h1>${m.i} ${esc(m.t)}</h1></div><div class="glass card"><div class="empty">หน้านี้ยังไม่ได้สร้างในต้นแบบ<br>เริ่มจากหน้าภาพรวมและแบบสำรวจฝึกอบรม ปี 2570</div></div>`}
