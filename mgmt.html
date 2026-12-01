@@ -783,20 +783,56 @@ function render(){
   if(v==='wgadjsum')bindWgAdjSum();
   {const ap=document.querySelector('.app');if(ap)ap.classList.toggle('wide',!!waWide&&v==='wgadjsum')}
 }
-/* ===== ดึงรายงานต่างๆ (หน้าผู้บริหาร) ===== */
+/* ===== ดึงรายงานต่างๆ (หน้าผู้บริหาร): ข้อมูลข้าราชการ / ข้อมูลพนักงานจ้าง ===== */
+const REP_H1=['อำเภอ','รพ.สต.','ชื่อ-สกุล','เลขที่ตำแหน่ง','ตำแหน่ง','ระดับ'];
+const REP_H2=['อำเภอ','รพ.สต.','ชื่อ-สกุล','ตำแหน่ง','วุฒิที่จ้าง','เงินเดือนหลังปรับฐาน / เงินเดือนปัจจุบัน (บาท)'];
+function repGov(){
+ /* ดึงจากเมนู "กรอบอัตรากำลังข้าราชการ" ของเว็บ รพ.สต. (โหนด <รหัส>_fr) */
+ const out=[];
+ D.forEach(u=>{const r=frOf(u);if(!r||!r.rows)return;
+  r.rows.forEach(x=>{if(!x||!String(x.nm||'').trim()||String(x.nm).trim()==='ว่าง')return;
+   out.push({a:u.a,n:u.n,row:[u.a,u.n,String(x.nm||'').trim(),String(x.no||'').trim(),x.pos||'',x.lv||'']})})});
+ const ai=a=>{const i=AM.indexOf(a);return i<0?999:i};
+ return out.sort((p,q)=>ai(p.a)-ai(q.a)||cmp(p.n,q.n)).map(o=>o.row);
+}
+function repEmp(){
+ const ai=a=>{const i=AM.indexOf(a);return i<0?999:i};
+ /* พกส./ลจช. รายเดือน: ใช้ค่าจ้างที่ได้รับตามจริงหลังปรับฐาน (ชุดเดียวกับเมนูปรับค่าจ้าง); รายวัน/รายคาบ และจ้างเหมาบริการ: ใช้ค่าปัจจุบันที่กรอก */
+ const adj=new Map();
+ try{waData(D).grp.forEach(g=>g.rows.forEach(r=>adj.set(g.u.cd+'|'+r.ix,r.c.M)))}catch(e){}
+ const out=[];
+ D.forEach(u=>{const r=emOf(u);if(!r||r.none)return;
+  esList(r).forEach((x,ix)=>{
+   const k=u.cd+'|'+ix,cur=wgNum(x.sal);
+   const sal=adj.has(k)?adj.get(k):(isNaN(cur)?'':cur);
+   out.push({a:u.a,n:u.n,row:[u.a,u.n,String(x.nm||'').trim(),String(x.pos||'').trim(),x.edu||'',sal]});
+  })});
+ return out.sort((p,q)=>ai(p.a)-ai(q.a)||cmp(p.n,q.n)).map(o=>o.row);
+}
+function repDl(kind){
+ const gov=kind==='gov',H=gov?REP_H1:REP_H2,rows=gov?repGov():repEmp();
+ if(!rows.length){alert('ยังไม่มีข้อมูลสำหรับดาวน์โหลด');return}
+ const d=new Date(),ds=d.getFullYear()+543+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const nm=(gov?'ข้อมูลข้าราชการ':'ข้อมูลพนักงานจ้าง')+'_'+ds;
+ if(!window.XLSX){alert('โหลดตัวสร้างไฟล์ Excel ไม่ได้ (ต้องเชื่อมต่ออินเทอร์เน็ต) จึงดาวน์โหลดเป็นไฟล์ CSV แทน');
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';const tx='\ufeff'+[H,...rows].map(r=>r.map(q).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([tx],{type:'text/csv;charset=utf-8'}));a.download=nm+'.csv';a.click();return}
+ const aoa=[H,...rows],ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=widths(aoa);
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,gov?'ข้อมูลข้าราชการ':'ข้อมูลพนักงานจ้าง');
+ XLSX.writeFile(wb,nm+'.xlsx');
+}
+let repOpen='';   /* ชุดข้อมูลที่เปิดดูอยู่: gov | emp */
+function repView(k){repOpen=(repOpen===k?'':k);render()}
 function repPage(){
- const R=[
-  ['📊','ภาพรวมและข้อมูลเชิงลึกจาก AI','สรุปภาพรวมอัตรากำลังและข้อมูลเชิงลึกทั้งจังหวัด','dash'],
-  ['🏛️','อัตรากำลังเฉพาะข้าราชการ','วิเคราะห์อัตรากำลังเฉพาะจำนวนข้าราชการ','gov'],
-  ['👥','ข้อมูลอัตรากำลัง','รายชื่อและอัตรากำลังรายหน่วยบริการ','dir'],
-  ['🩺','สำรวจลูกจ้าง พว.วิชาชีพ แพทย์แผนไทย จพ.ทันตกรรม','ผลสำรวจตำแหน่งวิชาชีพของลูกจ้าง','ps'],
-  ['🧑‍🔧','สรุปพนักงานจ้าง/จ้างเหมาบริการ','สรุปอัตรากำลังพนักงานจ้างทุก รพ.สต.','empsum'],
-  ['💵','ปรับค่าจ้าง พกส./ลจช.','บัญชีรายละเอียดการปรับค่าจ้าง พนักงานจ้าง พกส. และ ลจช.','wgadjsum'],
-  ['📋','ความก้าวหน้าการกรอกข้อมูล','ติดตามการกรอกข้อมูลของแต่ละ รพ.สต.','prog'],
-  ['📝','สำรวจความต้องการฝึกอบรม 2570','สรุปผลการสำรวจความต้องการฝึกอบรม ปีงบประมาณ 2570','survey']
- ];
- const card=r=>`<div class="glass card" style="display:flex;flex-direction:column;gap:8px"><div style="font-size:1.6rem">${r[0]}</div><h2 style="margin:0">${esc(r[1])}</h2><p class="note" style="margin:0">${esc(r[2])}</p><div class="actions" style="margin-top:auto;padding-top:8px"><button class="btn" onclick="go('${r[3]}')">เปิดรายงาน</button>${r[3]==='survey'?'<button class="btn sec" onclick="xlsx()">ดาวน์โหลด Excel</button>':''}</div></div>`;
- return `<div class="glass hero"><h1>🗃️ ดึงรายงานต่างๆ</h1><p class="sub">รวมทางลัดไปยังรายงานทั้งหมดของระบบ เลือกรายงานที่ต้องการเพื่อเปิดดูหรือดาวน์โหลด</p></div><div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${R.map(card).join('')}</div>`;
+ const g=repGov(),e=repEmp();
+ const card=(ic,t,desc,cols,n,k)=>`<div class="glass card" style="display:flex;flex-direction:column;gap:8px${repOpen===k?';outline:2px solid var(--btn)':''}"><div style="font-size:1.6rem">${ic}</div><h2 style="margin:0">${t}</h2><p class="note" style="margin:0">${desc}</p><p style="margin:0"><b>ประกอบด้วย:</b> ${cols.map(esc).join(' · ')}</p><p class="note" style="margin:0">ข้อมูลปัจจุบัน ${n.toLocaleString('th-TH')} รายการ</p><div class="actions" style="margin-top:auto;padding-top:8px"><button class="btn sec" onclick="repView('${k}')">${repOpen===k?'ปิดการดู':'เปิดดู'}</button><button class="btn" onclick="repDl('${k}')">ส่งออก Excel</button></div></div>`;
+ let view='';
+ if(repOpen){
+  const gov=repOpen==='gov',H=gov?REP_H1:REP_H2,rows=gov?g:e;
+  const cell=(v,i)=>(!gov&&i===5&&v!==''&&!isNaN(+v))?`<td class="n">${(+v).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>`:`<td>${esc(v)}</td>`;
+  view=`<div class="glass card" style="margin-top:14px"><h2>${gov?'ข้อมูลข้าราชการ':'ข้อมูลพนักงานจ้าง'} <span class="note">(${rows.length.toLocaleString('th-TH')} รายการ)</span></h2>${rows.length?`<div class="tw" style="max-height:70vh"><table><thead><tr><th class="n">ที่</th>${H.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr><td class="n">${i+1}</td>${r.map(cell).join('')}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">ยังไม่มีข้อมูล</div>'}<div class="actions"><button class="btn" onclick="repDl('${repOpen}')">ส่งออก Excel</button></div></div>`;
+ }
+ return `<div class="glass hero"><h1>🗃️ ดึงรายงานต่างๆ</h1><p class="sub">เลือกชุดข้อมูลที่ต้องการ เปิดดูในหน้านี้ หรือส่งออกเป็นไฟล์ Excel</p></div><div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">${card('🏛️','1. ข้อมูลข้าราชการ','ข้อมูลจากเมนู “กรอบอัตรากำลังข้าราชการ” ที่ รพ.สต. กรอกในเว็บฝั่ง รพ.สต. (เฉพาะตำแหน่งที่มีผู้ครองจริง ไม่รวมตำแหน่งว่าง)',REP_H1,g.length,'gov')}${card('🧑‍🔧','2. ข้อมูลพนักงานจ้าง','ข้อมูลจากเมนู “อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ” ที่ รพ.สต. กรอกในเว็บฝั่ง รพ.สต. (พกส., ลูกจ้างชั่วคราวรายเดือน, รายวัน/รายคาบ, จ้างเหมาบริการ) · พกส./ลูกจ้างรายเดือนแสดงเงินเดือนหลังปรับฐาน ส่วนรายวัน/รายคาบและจ้างเหมาแสดงเงินเดือนปัจจุบัน',REP_H2,e.length,'emp')}</div>${view}`;
 }
 function stub(v){const m=MENUS.find(x=>x.id===v);
  return `<div class="glass hero"><h1>${m.i} ${esc(m.t)}</h1></div><div class="glass card"><div class="empty">หน้านี้ยังไม่ได้สร้างในต้นแบบ<br>เริ่มจากหน้าภาพรวมและแบบสำรวจฝึกอบรม ปี 2570</div></div>`}
