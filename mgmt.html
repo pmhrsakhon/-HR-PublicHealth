@@ -2013,7 +2013,7 @@ function dbUnitPage(){
  <div class="glass card"><h2>ปัจจัยเสี่ยงที่พบบ่อย (จำนวนแห่ง)</h2>${d.fq.map(x=>bar(x[0],x[1],mxF)).join('')}</div>
  <div class="glass card"><h2>คะแนนเสี่ยงเฉลี่ยรายอำเภอ</h2>${amS.length?amS.map(a=>bar(a.a,a.avg,100,'วิเคราะห์ได้ '+a.n+'/'+a.tot+' แห่ง · เสี่ยงสูง '+a.hi+' แห่ง')).join(''):'<p class="note">ยังไม่มีข้อมูล</p>'}</div></div>
  <div class="glass card"><h2>จัดอันดับ รพ.สต. ที่มีปัญหาด้านบุคลากร (สูงสุด → ต่ำสุด)</h2><p class="note" style="margin:0 0 10px">คลิกแถวเพื่อดูปัจจัยเสี่ยงและข้อเสนอแนะรายแห่ง · อันดับเท่ากันเมื่อคะแนนเท่ากัน</p>
- <div class="fl"><input id="dbq" type="search" value="${esc(dbuQ)}" placeholder="ค้นหาชื่อ รพ.สต. อำเภอ หรือรหัส 5 หลัก" aria-label="ค้นหา"><select id="dba" aria-label="อำเภอ"><option value="">ทุกอำเภอ</option>${AM.map(a=>`<option${a===dbuA?' selected':''}>${esc(a)}</option>`).join('')}</select><select id="dbl" aria-label="ระดับความเสี่ยง"><option value="">ทุกระดับ</option>${DBU_LV.map(l=>`<option${l===dbuL?' selected':''}>${l}</option>`).join('')}</select></div>
+ <div class="fl"><input id="dbq" type="search" value="${esc(dbuQ)}" placeholder="ค้นหาชื่อ รพ.สต. อำเภอ หรือรหัส 5 หลัก" aria-label="ค้นหา"><select id="dba" aria-label="อำเภอ"><option value="">ทุกอำเภอ</option>${AM.map(a=>`<option${a===dbuA?' selected':''}>${esc(a)}</option>`).join('')}</select><select id="dbl" aria-label="ระดับความเสี่ยง"><option value="">ทุกระดับ</option>${DBU_LV.map(l=>`<option${l===dbuL?' selected':''}>${l}</option>`).join('')}</select><button class="btn sec sm" type="button" id="dbrx">⬇️ Excel (ตารางจัดอันดับ)</button><button class="btn sm" type="button" id="dbrp">📄 PDF (ตารางจัดอันดับ)</button></div>
  <div class="tw" style="max-height:640px"><table><thead><tr>${['อันดับ','รพ.สต.','อำเภอ','ขนาด','คะแนนเสี่ยง','ระดับ','ข้าราชการ/กรอบ','ว่าง','พนักงานจ้าง','ปัจจัยเสี่ยงที่พบ','สถานะข้อมูล'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${tb||'<tr><td colspan="11">ไม่พบ รพ.สต. ตามเงื่อนไข</td></tr>'}</tbody></table></div><p class="note">แสดง ${rows.length} จาก ${d.ok.length} แห่ง</p></div>
  ${det}${nt}`}
 function bindDbUnit(){
@@ -2023,6 +2023,24 @@ function bindDbUnit(){
  $('#dbl').onchange=e=>{dbuL=e.target.value;render()};
  document.querySelectorAll('tr[data-dbu]').forEach(tr=>tr.onclick=()=>{dbuSel=tr.dataset.dbu;render();const el=$('#dbdetail');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})});
  const c=$('#dbclose');if(c)c.onclick=()=>{dbuSel='';render()};
+ const rk=()=>{const d=dbuAll();return d.ok.filter(o=>(!dbuA||o.u.a===dbuA)&&(!dbuL||o.lv===dbuL)&&(!dbuQ||(o.u.n+' '+o.u.a+' '+o.u.cd).includes(dbuQ)))};
+ const rkH=['อันดับ','รหัส 5 หลัก','รพ.สต.','อำเภอ','ขนาด','คะแนนเสี่ยง (เต็ม 100)','ระดับ','ข้าราชการครองกรอบ','อัตราตามกรอบ','ว่าง','ครองกรอบ %','พนักงานจ้าง (คน)','ปัจจัยเสี่ยงที่พบ','สถานะข้อมูล'];
+ const rkR=l=>l.map(o=>[o.rk,o.u.cd,o.u.n,o.u.a,o.sz,o.score,o.lv,o.occ,o.total,o.vac,dbuP(o.occ,o.total),o.hasEm?(o.emNone?0:o.n):'-',o.fx.map(x=>x.s).join(', ')||'ไม่พบปัจจัยเสี่ยง',(o.unk?'กรอบไม่ครบ '+o.unk+' อัตรา ':'')+(o.hasEm?'':'ยังไม่กรอกพนักงานจ้าง')||'ครบ']);
+ const flt=()=>[dbuA?'อำเภอ'+dbuA:'ทุกอำเภอ',dbuL?'ระดับ'+dbuL:'ทุกระดับ',dbuQ?'ค้นหา "'+dbuQ+'"':''].filter(Boolean).join(' · ');
+ const rx=$('#dbrx');if(rx)rx.onclick=()=>{
+  if(!window.XLSX){alert('โหลดตัวสร้างไฟล์ Excel ไม่ได้ (ต้องเชื่อมต่ออินเทอร์เน็ต)');return}
+  const l=rk();if(!l.length){alert('ไม่มีข้อมูลตามเงื่อนไขที่เลือก');return}
+  const a=[['จัดอันดับ รพ.สต. ที่มีปัญหาด้านบุคลากร (สูงสุด → ต่ำสุด)'],['เงื่อนไข',flt()],['ข้อมูล ณ',new Date().toLocaleString('th-TH',{dateStyle:'long',timeStyle:'short'})],[],rkH,...rkR(l)];
+  const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=widths(a.slice(4));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'จัดอันดับ');XLSX.writeFile(wb,'จัดอันดับ_รพ.สต._ปัญหาบุคลากร.xlsx')};
+ const rp=$('#dbrp');if(rp)rp.onclick=()=>{
+  const l=rk();if(!l.length){alert('ไม่มีข้อมูลตามเงื่อนไขที่เลือก');return}
+  const w=window.open('','_blank');if(!w){alert('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up แล้วลองอีกครั้ง');return}
+  const H=['อันดับ','รพ.สต.','อำเภอ','ขนาด','คะแนน','ระดับ','ขรก./กรอบ','ว่าง','พนักงานจ้าง','ปัจจัยเสี่ยงที่พบ','สถานะข้อมูล'];
+  const rows=l.map(o=>{const r=rkR([o])[0];return [r[0],r[2]+' ('+r[1]+')',r[3],r[4],r[5],r[6],r[7]+'/'+r[8]+' ('+r[10]+'%)',r[9],r[11],r[12],r[13]]});
+  const c=DBU_C;
+  w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>จัดอันดับ รพ.สต. ปัญหาบุคลากร</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:'Sarabun','Noto Sans Thai','Tahoma',sans-serif;font-size:11px;color:#111;margin:0}h1{font-size:16px;margin:0 0 4px}p{margin:0 0 8px;color:#444}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:3px 5px;vertical-align:top}th{background:#27458F;color:#fff}thead{display:table-header-group}tr{page-break-inside:avoid}.n{text-align:right}.bar{margin:0 0 10px}button{padding:6px 14px;margin-right:6px}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button><button onclick="window.close()">ปิด</button></div><h1>จัดอันดับ รพ.สต. ที่มีปัญหาด้านบุคลากร (สูงสุด → ต่ำสุด)</h1><p>${esc(flt())} · ${rows.length} แห่ง · ข้อมูล ณ ${esc(new Date().toLocaleString('th-TH',{dateStyle:'long',timeStyle:'short'}))} · คะแนนเต็ม 100 (สูงมาก ≥ 60 · สูง 40–59 · ปานกลาง 20–39 · ต่ำ &lt; 20) · นับครองกรอบเฉพาะข้าราชการ</p><table><thead><tr>${H.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map((x,i)=>i===5?`<td style="background:${c[x][0]};color:${c[x][1]};font-weight:700">${x}</td>`:`<td${[0,4,7,8].includes(i)?' class="n"':''}>${esc(String(x))}</td>`).join('')+'</tr>').join('')}</tbody></table></body></html>`);
+  w.document.close();w.focus();setTimeout(()=>{try{w.print()}catch(e){}},500)};
+
  const b=$('#dbx');if(b)b.onclick=()=>{
   if(!window.XLSX){alert('โหลดตัวสร้างไฟล์ Excel ไม่ได้ (ต้องเชื่อมต่ออินเทอร์เน็ต)');return}
   const d=dbuAll(),wb=XLSX.utils.book_new(),add=(n,a)=>{const ws=XLSX.utils.aoa_to_sheet(a);ws['!cols']=widths(a);XLSX.utils.book_append_sheet(wb,ws,n)};
