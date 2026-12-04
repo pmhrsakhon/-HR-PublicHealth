@@ -1907,14 +1907,16 @@ function bindEmpSum(){
    คะแนนความเสี่ยง 0–100 = ผลบวกของปัจจัยเสี่ยง 7 ข้อ (น้ำหนักตาม DBU_F) · ปัจจัยที่ต้องรู้ข้อมูลครบก่อนจึงจะตัดสินได้
    (เช่น ไม่มีพยาบาล, ข้าราชการ ≤ 2 คน) จะไม่ถูกนับเมื่อ รพ.สต. ยังกรอกกรอบไม่ครบ เพื่อไม่ให้ตัดสินจากข้อมูลที่ยังไม่มี ===== */
 const DBU_RN='พยาบาลวิชาชีพ';
+/* พนักงานจ้างที่นำมาวิเคราะห์: เฉพาะตำแหน่งที่อยู่ในกรอบอัตรากำลังข้าราชการ (FRPOS) · ตำแหน่งนอกกรอบ เช่น พนักงานทำความสะอาด/ขับรถ/ผู้ช่วยฯ ไม่นำมาคิด */
+const dbuInFr=p=>{p=String(p||'').trim();return FRPOS.some(x=>x[0]===p)};
 const DBU_F=[
  ['gap','ว่างตามกรอบ','ครองกรอบข้าราชการต่ำ (สัดส่วนอัตราที่ว่าง)',30,'จัดทำแผนบรรจุ/ขอกรอบสำหรับตำแหน่งที่ว่าง เรียงตามความจำเป็นของงานบริการ'],
  ['dir','ผอ.ว่าง','ผอ.รพ.สต. ที่เป็นข้าราชการว่าง',20,'แต่งตั้งผู้รักษาการให้ชัดเจนและเร่งสรรหา/เลื่อน ผอ.รพ.สต.'],
  ['rn','ไม่มีพยาบาล ขรก.','ไม่มีพยาบาลวิชาชีพข้าราชการ',15,'หมุนเวียน/ช่วยราชการพยาบาลวิชาชีพจาก รพ.สต. ในอำเภอเดียวกัน และวางแผนบรรจุ'],
  ['few','ขรก. ≤ 2 คน','ข้าราชการเหลือไม่เกิน 2 คน (ฐานบุคลากรบาง)',10,'จัดทีมพี่เลี้ยง/สนับสนุนระดับอำเภอ และกำหนดผู้ปฏิบัติหน้าที่แทนล่วงหน้าเมื่อมีลา ย้าย เกษียณ'],
  ['grp','กลุ่มงานไม่มี ขรก.','มีกลุ่มงานที่ไม่มีข้าราชการเลย',10,'จัดคนปฏิบัติงานให้ครบทุกกลุ่มงานตามกรอบ (หมุนเวียน/มอบหมายงานข้ามกลุ่ม)'],
- ['dep','พึ่งพนักงานจ้าง','พึ่งพนักงานจ้าง/จ้างเหมาเป็นกำลังหลัก',10,'ประเมินงบเงินบำรุงที่ต้องรองรับค่าจ้างต่อเนื่อง และเสนอกรอบข้าราชการเพิ่ม'],
- ['ins','จ้างไม่มั่นคง','พนักงานจ้างส่วนใหญ่เป็นรายวัน/รายคาบ/จ้างเหมาบริการ',5,'พิจารณาเปลี่ยนรูปแบบการจ้างเป็นพนักงานจ้างรายเดือน (พกส./ลจช.) เพื่อลดความเสี่ยงการลาออก']];
+ ['dep','พึ่งพนักงานจ้าง','พึ่งพนักงานจ้างตำแหน่งตามกรอบเป็นกำลังหลัก',10,'ประเมินงบเงินบำรุงที่ต้องรองรับค่าจ้างต่อเนื่อง และเสนอกรอบข้าราชการเพิ่ม'],
+ ['ins','จ้างไม่มั่นคง','พนักงานจ้างตำแหน่งตามกรอบส่วนใหญ่เป็นรายวัน/รายคาบ/จ้างเหมาบริการ',5,'พิจารณาเปลี่ยนรูปแบบการจ้างเป็นพนักงานจ้างรายเดือน (พกส./ลจช.) เพื่อลดความเสี่ยงการลาออก']];
 const dbuLv=s=>s>=60?'สูงมาก':s>=40?'สูง':s>=20?'ปานกลาง':'ต่ำ';
 const DBU_LV=['สูงมาก','สูง','ปานกลาง','ต่ำ'];
 const DBU_C={'สูงมาก':['#B3261E','#fff'],'สูง':['#D9480F','#fff'],'ปานกลาง':['#F2A900','#2b2100'],'ต่ำ':['#2E7D32','#fff']};
@@ -1923,7 +1925,7 @@ const dbuP=(a,b)=>b?Math.round(a*1000/b)/10:0;
 const DBU_ST={occ:'ครองกรอบ',vac:'ว่าง',unk:'ยังไม่กรอก'};
 function dbuCalc(u){
  const sz=String(u.s||'').trim().toUpperCase(),spec=FRS[sz],fr=frOf(u),em=emOf(u);
- const o={u,sz,hasSpec:!!spec,hasFr:!!(fr&&spec),hasEm:!!em,emNone:!!(em&&em.none),slots:[],grp:[],total:0,occ:0,vac:0,unk:0,dirVac:false,rnOcc:0,emp:[],n:0,cat:[0,0,0,0,0],sal:0,pts:{},fx:[],score:0,lv:'',ok:false,rk:0};
+ const o={u,sz,hasSpec:!!spec,hasFr:!!(fr&&spec),hasEm:!!em,emNone:!!(em&&em.none),slots:[],empAll:[],nx:0,grp:[],total:0,occ:0,vac:0,unk:0,dirVac:false,rnOcc:0,emp:[],n:0,cat:[0,0,0,0,0],sal:0,pts:{},fx:[],score:0,lv:'',ok:false,rk:0};
  if(spec){
   const rows=fr?(Array.isArray(fr.rows)?fr.rows:Object.values(fr.rows||{})):[];
   let i=0;
@@ -1934,7 +1936,7 @@ function dbuCalc(u){
     if(gi===0&&s==='vac')o.dirVac=true;
     o.slots.push({g:g[0],h,nm:s==='unk'?'':nm,no:String(x.no||'').trim(),pos:x.pos||'',lv:x.lv||'',s})});
    o.grp.push(G)})}
- if(em){o.emp=esList(em).map(x=>esRow(x,u));o.n=o.emp.length;
+ if(em){o.empAll=esList(em).map(x=>esRow(x,u));o.emp=o.empAll.filter(x=>dbuInFr(x.pos));o.n=o.emp.length;o.nx=o.empAll.length-o.n;
   o.emp.forEach(x=>{const k=ES_CATS.indexOf(x.cat);o.cat[k<0?4:k]++;o.sal+=esC(x.sal)});o.sal/=100}
  if(o.hasFr){
   const known=o.unk===0,p=o.pts,fx=o.fx;
@@ -1953,7 +1955,7 @@ function dbuCalc(u){
    rn:'ไม่มีพยาบาลวิชาชีพข้าราชการ',
    few:`ข้าราชการเหลือเพียง ${o.occ} คน`,
    grp:'กลุ่มงานที่ไม่มีข้าราชการ: '+eg.map(g=>g.n).join(', '),
-   dep:`พนักงานจ้าง/จ้างเหมา ${o.n} คน เทียบข้าราชการ ${o.occ} คน (${dbuP(o.n,o.n+o.occ)}% ของกำลังคน)`,
+   dep:`พนักงานจ้างตำแหน่งตามกรอบ ${o.n} คน เทียบข้าราชการ ${o.occ} คน (${dbuP(o.n,o.n+o.occ)}% ของกำลังคน)`,
    ins:`รายวัน/รายคาบ + จ้างเหมา ${o.cat[2]+o.cat[3]} จาก ${o.n} คน`};
   DBU_F.forEach(f=>{if(p[f[0]]>0)fx.push({k:f[0],s:f[1],t:tx[f[0]],pts:p[f[0]],w:f[3],rec:f[4]})});
   o.score=DBU_F.reduce((a,f)=>a+(p[f[0]]||0),0);o.lv=dbuLv(o.score);o.ok=true}
@@ -1967,7 +1969,7 @@ function dbuAll(){
  const am=AM.map(a=>{const l=ok.filter(o=>o.u.a===a);return{a,n:l.length,avg:l.length?Math.round(l.reduce((x,o)=>x+o.score,0)/l.length*10)/10:0,hi:l.filter(o=>o.score>=40).length,tot:D.filter(u=>u.a===a).length}});
  return{L,ok,no,lvC,fq,am,total:T('total'),occ:T('occ'),vac:T('vac'),unk:T('unk'),
   dir:ok.filter(o=>o.dirVac).length,nrn:ok.filter(o=>o.pts.rn>0).length,few:ok.filter(o=>o.pts.few>0).length,
-  noEm:ok.filter(o=>!o.hasEm).length,part:ok.filter(o=>o.unk>0).length,emn:T('n')}}
+  noEm:ok.filter(o=>!o.hasEm).length,nx:ok.reduce((a,o)=>a+o.nx,0),part:ok.filter(o=>o.unk>0).length,emn:T('n')}}
 let dbuA='',dbuL='',dbuQ='',dbuSel='';
 function dbUnitPage(){
  const d=dbuAll(),n=D.length,hi=d.ok.filter(o=>o.score>=40).length;
@@ -1986,20 +1988,20 @@ function dbUnitPage(){
  let det='';
  const so=dbuSel&&d.ok.find(o=>o.u.cd===dbuSel);
  if(so){const u=so.u,exp=so.slots.map(s=>`<tr><td>${esc(s.g)}</td><td><small>${esc(s.h)}</small></td><td>${esc(s.nm||'—')}</td><td>${esc(s.pos||'—')}</td><td>${esc(s.lv||'—')}</td><td>${s.s==='vac'?'<span class="tag r">ว่าง</span>':s.s==='occ'?'<span class="tag">ครองกรอบ</span>':'<span class="tag">ยังไม่กรอก</span>'}</td></tr>`).join('');
-  const emt=so.emp.length?`<div class="tw"><table><thead><tr>${['ชื่อ - สกุล','ตำแหน่ง','ประเภท','วุฒิ','เริ่มงาน','เงินเดือน (บาท)'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${so.emp.map(x=>`<tr><td>${esc(x.nm||'—')}</td><td>${esc(x.pos)}</td><td>${esc(x.cat)}</td><td>${esc(x.edu||'—')}</td><td>${esc(x.st||'—')}</td><td class="n">${f2(x.sal)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="note">${so.emNone?'รพ.สต. แจ้งว่าไม่มีพนักงานจ้าง/จ้างเหมาบริการ':so.hasEm?'ยังไม่มีรายชื่อพนักงานจ้าง':'ยังไม่ได้กรอกอัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ'}</p>`;
+  const emt=so.emp.length?`<div class="tw"><table><thead><tr>${['ชื่อ - สกุล','ตำแหน่ง','ประเภท','วุฒิ','เริ่มงาน','เงินเดือน (บาท)'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${so.emp.map(x=>`<tr><td>${esc(x.nm||'—')}</td><td>${esc(x.pos)}</td><td>${esc(x.cat)}</td><td>${esc(x.edu||'—')}</td><td>${esc(x.st||'—')}</td><td class="n">${f2(x.sal)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="note">${so.emNone?'รพ.สต. แจ้งว่าไม่มีพนักงานจ้าง/จ้างเหมาบริการ':so.hasEm?'ไม่มีพนักงานจ้างที่มีตำแหน่งตามกรอบ':'ยังไม่ได้กรอกอัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ'}</p>`;
   const fxh=DBU_F.map(fz=>{const p=so.pts[fz[0]]||0;return `<div class="bar"><span>${esc(fz[2])}</span><div class="track"><div class="fill" style="width:${p/fz[3]*100}%;background:${p?DBU_C[p/fz[3]>=.66?'สูงมาก':'ปานกลาง'][0]:'transparent'}"></div></div><b>${p}/${fz[3]}</b></div>`}).join('');
   det=`<div class="glass card" id="dbdetail"><h2>รายละเอียด: ${esc(u.n)} · อำเภอ${esc(u.a)} · อันดับ ${so.rk} จาก ${d.ok.length}</h2>
-  <div class="kpis">${kpi(so.score+' '+dbuChip(so.lv),'คะแนนความเสี่ยงด้านบุคลากร (เต็ม 100)')}${kpi(so.occ+'/'+so.total,'ข้าราชการครองกรอบ ('+dbuP(so.occ,so.total)+'%) · ว่าง '+so.vac+(so.unk?' · ยังไม่กรอก '+so.unk:''))}${kpi(so.hasEm?(so.emNone?'0':so.n):'–','พนักงานจ้าง/จ้างเหมา (คน)'+(so.hasEm&&so.n?' · เงินเดือนรวม '+f2(so.sal)+' บาท/เดือน':''))}${kpi(so.rnOcc,'พยาบาลวิชาชีพข้าราชการ (คน)')}</div>
+  <div class="kpis">${kpi(so.score+' '+dbuChip(so.lv),'คะแนนความเสี่ยงด้านบุคลากร (เต็ม 100)')}${kpi(so.occ+'/'+so.total,'ข้าราชการครองกรอบ ('+dbuP(so.occ,so.total)+'%) · ว่าง '+so.vac+(so.unk?' · ยังไม่กรอก '+so.unk:''))}${kpi(so.hasEm?(so.emNone?'0':so.n):'–','พนักงานจ้างตำแหน่งตามกรอบ (คน)'+(so.nx?' · ไม่นับนอกกรอบ '+so.nx+' คน':'')+(so.hasEm&&so.n?' · เงินเดือนรวม '+f2(so.sal)+' บาท/เดือน':''))}${kpi(so.rnOcc,'พยาบาลวิชาชีพข้าราชการ (คน)')}</div>
   <h3>ปัจจัยเสี่ยงที่พบ</h3>${so.fx.length?so.fx.map(x=>`<div class="insight${x.pts>=15?' bad':''}"><b>${esc(x.s)}</b> <small>(+${x.pts} คะแนน)</small><br>${esc(x.t)}<br><span class="act">▶ ข้อเสนอ: ${esc(x.rec)}</span></div>`).join(''):'<div class="insight">ไม่พบปัจจัยเสี่ยงตามเกณฑ์ที่กำหนด</div>'}
   ${so.unk||!so.hasEm?`<div class="insight bad">⚠️ ข้อมูลยังไม่ครบ: ${so.unk?'กรอบข้าราชการกรอกไม่ครบ '+so.unk+' อัตรา (ปัจจัยเรื่องพยาบาล/ข้าราชการ ≤ 2 คน/กลุ่มงาน/พึ่งพนักงานจ้าง จะยังไม่ถูกนับจนกว่าจะกรอกครบ) ':''}${so.hasEm?'':'ยังไม่กรอกอัตรากำลังพนักงานจ้าง จึงยังไม่คิดปัจจัยด้านพนักงานจ้าง '}· คะแนนอาจต่ำกว่าความเป็นจริง</div>`:''}
   <h3>คะแนนแยกตามปัจจัย</h3>${fxh}
   <h3>กรอบอัตรากำลังข้าราชการ (แยกตามกลุ่มงาน)</h3><div class="tw"><table><thead><tr>${['กลุ่มงาน','ตามกรอบ','ชื่อ - สกุล','ตำแหน่ง','ระดับ','สถานะ'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${exp}</tbody></table></div>
-  <h3>พนักงานจ้าง/จ้างเหมาบริการ</h3>${emt}
+  <h3>พนักงานจ้างที่มีตำแหน่งตามกรอบ</h3>${emt}${so.nx?`<p class="note">ไม่นำมาวิเคราะห์: พนักงานจ้างตำแหน่งนอกกรอบ ${so.nx} คน (เช่น ${esc([...new Set(so.empAll.filter(x=>!dbuInFr(x.pos)).map(x=>x.pos))].slice(0,4).join(', '))})</p>`:''}
   <div class="actions"><button class="btn sec sm" type="button" id="dbclose">ปิดรายละเอียด</button></div></div>`}
  const nt=d.no.length?`<div class="glass card"><h2>รพ.สต. ที่ยังวิเคราะห์ไม่ได้ (${d.no.length} แห่ง)</h2><p class="note" style="margin:0 0 10px">ยังไม่ได้กรอก “กรอบอัตรากำลังข้าราชการ” ในเว็บ รพ.สต. จึงยังไม่นำมาจัดอันดับ · เมื่อกรอกแล้วหน้านี้จะอัปเดตเอง</p><div class="tw"><table><thead><tr>${['รหัส','รพ.สต.','อำเภอ','ขนาด','เหตุผล','พนักงานจ้าง'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${d.no.map(o=>`<tr><td>${esc(o.u.cd)}</td><td>${esc(o.u.n)}</td><td>${esc(o.u.a)}</td><td>${esc(o.sz||'-')}</td><td>${o.hasSpec?'ยังไม่ได้กรอกกรอบข้าราชการ':'ไม่พบขนาด S/M/L'}</td><td>${o.hasEm?(o.emNone?'แจ้งไม่มี':o.n+' คน'):'ยังไม่กรอก'}</td></tr>`).join('')}</tbody></table></div></div>`:'';
  return `<div class="glass hero"><h1>📍 Dashboard ราย รพ.สต. · วิเคราะห์อัตรากำลังและปัจจัยเสี่ยงด้านบุคลากร</h1><p class="sub">ดึงข้อมูลจากหน้า รพ.สต. เมนู “กรอบอัตรากำลังข้าราชการ” และ “อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ” แบบเรียลไทม์ · จัดอันดับ รพ.สต. ที่มีปัญหาด้านบุคลากรสูงสุด → ต่ำสุด · ขอบเขต: ${SCOPE[st.role]}</p><div class="hchips"><span>${n} รพ.สต.</span><span>วิเคราะห์ได้ ${d.ok.length} แห่ง</span><span>ยังไม่กรอกกรอบ ${d.no.length} แห่ง</span><span>เสี่ยงสูง/สูงมาก ${hi} แห่ง</span></div></div>
  ${db?'':'<div class="glass card"><div class="insight bad">เชื่อมต่อฐานข้อมูลกลาง (Firebase) ไม่ได้ จึงเห็นเฉพาะข้อมูลที่บันทึกในเครื่องนี้ — ตัวเลขอาจไม่ครบ</div></div>'}
- <div class="kpis">${kpi(d.ok.length+'/'+n,'รพ.สต. ที่วิเคราะห์ได้ (กรอกกรอบข้าราชการแล้ว)')}${kpi(hi,'รพ.สต. เสี่ยงสูง/สูงมาก (คะแนน ≥ 40)')}${kpi(dbuP(d.occ,d.total)+'%','ข้าราชการครองกรอบ '+f(d.occ)+' จาก '+f(d.total)+' อัตรา · ว่าง '+f(d.vac))}${kpi(d.dir,'รพ.สต. ที่ ผอ. (ข้าราชการ) ว่าง')}${kpi(d.nrn,'รพ.สต. ที่ไม่มีพยาบาลวิชาชีพข้าราชการ')}${kpi(f(d.emn),'พนักงานจ้าง/จ้างเหมาฯ ที่กรอกแล้ว (คน)')}</div>
+ <div class="kpis">${kpi(d.ok.length+'/'+n,'รพ.สต. ที่วิเคราะห์ได้ (กรอกกรอบข้าราชการแล้ว)')}${kpi(hi,'รพ.สต. เสี่ยงสูง/สูงมาก (คะแนน ≥ 40)')}${kpi(dbuP(d.occ,d.total)+'%','ข้าราชการครองกรอบ '+f(d.occ)+' จาก '+f(d.total)+' อัตรา · ว่าง '+f(d.vac))}${kpi(d.dir,'รพ.สต. ที่ ผอ. (ข้าราชการ) ว่าง')}${kpi(d.nrn,'รพ.สต. ที่ไม่มีพยาบาลวิชาชีพข้าราชการ')}${kpi(f(d.emn),'พนักงานจ้างตำแหน่งตามกรอบ (คน) · นอกกรอบ '+f(d.nx)+' คน ไม่นำมาวิเคราะห์')}</div>
  <div class="glass card" id="dbsum"><h2>สรุปสำหรับผู้บริหาร</h2><p style="margin:0 0 8px;font-weight:500">${sum}</p>
  <details><summary style="cursor:pointer;font-weight:600">วิธีให้คะแนนความเสี่ยง (เต็ม 100)</summary><div class="tw" style="margin-top:10px"><table><thead><tr><th>ปัจจัยเสี่ยง</th><th>คะแนนเต็ม</th><th>เกณฑ์</th></tr></thead><tbody>
  <tr><td>ว่างตามกรอบ</td><td class="n">30</td><td>30 × (อัตราที่ติ๊ก “ว่าง” ÷ อัตราตามกรอบ)</td></tr>
@@ -2007,16 +2009,16 @@ function dbUnitPage(){
  <tr><td>ไม่มีพยาบาลวิชาชีพข้าราชการ</td><td class="n">15</td><td>ไม่มีผู้ครองตำแหน่งพยาบาลวิชาชีพเลย (เมื่อกรอกกรอบครบ)</td></tr>
  <tr><td>ข้าราชการ ≤ 2 คน</td><td class="n">10</td><td>ข้าราชการครองกรอบไม่เกิน 2 คน (เมื่อกรอกกรอบครบ)</td></tr>
  <tr><td>กลุ่มงานไม่มีข้าราชการ</td><td class="n">10</td><td>กลุ่มงานบริหาร/ป้องกันควบคุมโรค/เวชปฏิบัติ กลุ่มใดกลุ่มหนึ่งไม่มีผู้ครองเลย</td></tr>
- <tr><td>พึ่งพนักงานจ้าง</td><td class="n">10</td><td>พนักงานจ้างเป็นสัดส่วนของกำลังคนรวม ≥ 75% = 10 · ≥ 60% = 7 · ≥ 50% = 4</td></tr>
- <tr><td>จ้างไม่มั่นคง</td><td class="n">5</td><td>รายวัน/รายคาบ + จ้างเหมาบริการ ≥ ครึ่งหนึ่งของพนักงานจ้าง (อย่างน้อย 2 คน)</td></tr></tbody></table></div>
- <p class="note">ระดับ: สูงมาก ≥ 60 · สูง 40–59 · ปานกลาง 20–39 · ต่ำ &lt; 20 · นับ “ครองกรอบ” เฉพาะข้าราชการ ไม่นับพนักงานจ้างตามกรอบ · เป็นการวิเคราะห์ด้วยกฎคำนวณจากข้อมูลที่ รพ.สต. กรอก ใช้ประกอบการตัดสินใจ ไม่ใช่ข้อสรุปแทนการตรวจสอบข้อมูลจริง</p></details>
+ <tr><td>พึ่งพนักงานจ้าง</td><td class="n">10</td><td>พนักงานจ้างเฉพาะตำแหน่งตามกรอบ เป็นสัดส่วนของกำลังคนรวม ≥ 75% = 10 · ≥ 60% = 7 · ≥ 50% = 4</td></tr>
+ <tr><td>จ้างไม่มั่นคง</td><td class="n">5</td><td>รายวัน/รายคาบ + จ้างเหมาบริการ ≥ ครึ่งหนึ่งของพนักงานจ้างตำแหน่งตามกรอบ (อย่างน้อย 2 คน)</td></tr></tbody></table></div>
+ <p class="note">ระดับ: สูงมาก ≥ 60 · สูง 40–59 · ปานกลาง 20–39 · ต่ำ &lt; 20 · นับ “ครองกรอบ” เฉพาะข้าราชการ · พนักงานจ้างนำมาวิเคราะห์เฉพาะตำแหน่งที่อยู่ในกรอบอัตรากำลังข้าราชการ (ตำแหน่งนอกกรอบ เช่น พนักงานทำความสะอาด/ขับรถ/ผู้ช่วยฯ ไม่นำมาคิด) · เป็นการวิเคราะห์ด้วยกฎคำนวณจากข้อมูลที่ รพ.สต. กรอก ใช้ประกอบการตัดสินใจ ไม่ใช่ข้อสรุปแทนการตรวจสอบข้อมูลจริง</p></details>
  <div class="actions"><button class="btn sec sm" type="button" data-act="hrcopy" data-t="#dbsum">📋 คัดลอกสรุป</button><button class="btn sm" type="button" id="dbx">⬇️ ดาวน์โหลด Excel</button></div></div>
  <div class="cols3"><div class="glass card"><h2>จำนวน รพ.สต. ตามระดับความเสี่ยง</h2>${d.lvC.map(x=>bar(x[0],x[1],mxL,'',DBU_C[x[0]][0])).join('')}</div>
  <div class="glass card"><h2>ปัจจัยเสี่ยงที่พบบ่อย (จำนวนแห่ง)</h2>${d.fq.map(x=>bar(x[0],x[1],mxF)).join('')}</div>
  <div class="glass card"><h2>คะแนนเสี่ยงเฉลี่ยรายอำเภอ</h2>${amS.length?amS.map(a=>bar(a.a,a.avg,100,'วิเคราะห์ได้ '+a.n+'/'+a.tot+' แห่ง · เสี่ยงสูง '+a.hi+' แห่ง')).join(''):'<p class="note">ยังไม่มีข้อมูล</p>'}</div></div>
  <div class="glass card"><h2>จัดอันดับ รพ.สต. ที่มีปัญหาด้านบุคลากร (สูงสุด → ต่ำสุด)</h2><p class="note" style="margin:0 0 10px">คลิกแถวเพื่อดูปัจจัยเสี่ยงและข้อเสนอแนะรายแห่ง · อันดับเท่ากันเมื่อคะแนนเท่ากัน</p>
  <div class="fl"><input id="dbq" type="search" value="${esc(dbuQ)}" placeholder="ค้นหาชื่อ รพ.สต. อำเภอ หรือรหัส 5 หลัก" aria-label="ค้นหา"><select id="dba" aria-label="อำเภอ"><option value="">ทุกอำเภอ</option>${AM.map(a=>`<option${a===dbuA?' selected':''}>${esc(a)}</option>`).join('')}</select><select id="dbl" aria-label="ระดับความเสี่ยง"><option value="">ทุกระดับ</option>${DBU_LV.map(l=>`<option${l===dbuL?' selected':''}>${l}</option>`).join('')}</select><button class="btn sec sm" type="button" id="dbrx">⬇️ Excel (ตารางจัดอันดับ)</button><button class="btn sm" type="button" id="dbrp">📄 PDF (ตารางจัดอันดับ)</button></div>
- <div class="tw" style="max-height:640px"><table><thead><tr>${['อันดับ','รพ.สต.','อำเภอ','ขนาด','คะแนนเสี่ยง','ระดับ','ข้าราชการ/กรอบ','ว่าง','พนักงานจ้าง','ปัจจัยเสี่ยงที่พบ','สถานะข้อมูล'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${tb||'<tr><td colspan="11">ไม่พบ รพ.สต. ตามเงื่อนไข</td></tr>'}</tbody></table></div><p class="note">แสดง ${rows.length} จาก ${d.ok.length} แห่ง</p></div>
+ <div class="tw" style="max-height:640px"><table><thead><tr>${['อันดับ','รพ.สต.','อำเภอ','ขนาด','คะแนนเสี่ยง','ระดับ','ข้าราชการ/กรอบ','ว่าง','พนักงานจ้าง (ตำแหน่งตามกรอบ)','ปัจจัยเสี่ยงที่พบ','สถานะข้อมูล'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${tb||'<tr><td colspan="11">ไม่พบ รพ.สต. ตามเงื่อนไข</td></tr>'}</tbody></table></div><p class="note">แสดง ${rows.length} จาก ${d.ok.length} แห่ง</p></div>
  ${det}${nt}`}
 function bindDbUnit(){
  const q=$('#dbq');if(!q)return;
