@@ -683,6 +683,7 @@ async function uploadImage(file){
  return j.data.display_url||j.data.url;
 }
 const MENUS=[
+{id:'dbunit',t:'Dashboard ราย รพ.สต. · วิเคราะห์อัตรากำลังและปัจจัยเสี่ยงด้านบุคลากร',s:'Dashboard ราย รพ.สต.',i:'📍'},
 {id:'dash',t:'ภาพรวมและข้อมูลเชิงลึกจาก AI',s:'ภาพรวม',i:'📊'},
 {id:'gov',t:'ภาพรวมอัตรากำลังวิเคราะห์เฉพาะจำนวนข้าราชการเท่านั้น',s:'เฉพาะข้าราชการ',i:'🏛️'},
 {id:'docs',t:'เอกสาร/แบบฟอร์มต่างๆ ของงานบุคลากร',s:'เอกสาร/แบบฟอร์ม',i:'📄',url:'http://korjor.atwebpages.com/government_documents.php?category=%E0%B9%81%E0%B8%9A%E0%B8%9A%E0%B8%9F%E0%B8%AD%E0%B8%A3%E0%B9%8C%E0%B8%A1%E0%B8%95%E0%B9%88%E0%B8%B2%E0%B8%87%E0%B9%86'},
@@ -691,7 +692,6 @@ const MENUS=[
 {id:'ps',p:'hr',t:'สำรวจลูกจ้าง พว.วิชาชีพ แพทย์แผนไทย จพ.ทันตกรรม',s:'สำรวจลูกจ้าง',i:'🩺'},
 {id:'empsum',p:'hr',t:'สรุปอัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ (ทุก รพ.สต.)',s:'สรุปพนักงานจ้าง',i:'🧑‍🔧'},
 {id:'wgadjsum',p:'hr',t:'บัญชีรายละเอียดการปรับค่าจ้าง พนักงานจ้าง พกส. และ ลจช.',s:'ปรับค่าจ้าง พกส./ลจช.',i:'💵'},
-{id:'dbunit',p:'hr',t:'Dashboard ราย รพ.สต. (วิเคราะห์อัตรากำลัง/ปัจจัยเสี่ยง)',s:'Dashboard ราย รพ.สต.',i:'📍'},
 {id:'prog',p:'hr',t:'รายงานความก้าวหน้าการกรอกข้อมูล',s:'ความก้าวหน้า',i:'📋'},
 {id:'hrd',t:'พัฒนาบุคลากรและศูนย์การเรียนรู้',s:'อบรม',i:'🎓'},
 {id:'survey',p:'hrd',t:'สำรวจความต้องการฝึกอบรม ปีงบประมาณ 2570',s:'สำรวจ 2570',i:'📝'},
@@ -703,9 +703,11 @@ const CAN={admin:['dash','gov','docs','dir','ps','prog','hr','hrd','wel','rep','
 const SCOPE={admin:'ทั้งกอง · 149 รพ.สต. + ส่วนกลาง',exec:'ทั้งกอง · 149 รพ.สต. + ส่วนกลาง',staff:'ทั้งกอง · 149 รพ.สต. + ส่วนกลาง',guest:'ทั้งกอง · 149 รพ.สต. (ดูภาพรวมอย่างเดียว)'};
 /* ----- ปรับเมนู/สิทธิ์ตามโหมดหน้าจอ ----- */
 const MODE_ROLES={mgmt:['admin','exec','pm'],unit:['staff','admin']};   /* บทบาทที่ลงชื่อเข้าใช้ได้ในหน้านี้ */
-if(APP_MODE==='mgmt'){CAN.staff=['dash'];
+if(APP_MODE==='mgmt'){CAN.staff=['gov'];
+ /* หน้าผู้บริหาร: ไม่แสดงเมนู ภาพรวมและข้อมูลเชิงลึกจาก AI (หน้า รพ.สต. ยังใช้หน้าหลักของตนอยู่) */
+ {const k=MENUS.findIndex(m=>m.id==='dash');if(k>=0)MENUS.splice(k,1);for(const r in CAN)CAN[r]=CAN[r].filter(x=>x!=='dash')}
  /* หน้าผู้บริหาร: ไม่แสดงเมนู เอกสาร/แบบฟอร์มต่างๆ ของงานบุคลากร (หน้า รพ.สต. ยังใช้อยู่) */
- {const k=MENUS.findIndex(m=>m.id==='docs');if(k>=0)MENUS.splice(k,1);for(const r in CAN)CAN[r]=CAN[r].filter(x=>x!=='docs');CAN.admin.push('empsum','wgadjsum','dbunit');CAN.exec.push('empsum','wgadjsum','dbunit')}}
+ {const k=MENUS.findIndex(m=>m.id==='docs');if(k>=0)MENUS.splice(k,1);for(const r in CAN)CAN[r]=CAN[r].filter(x=>x!=='docs');CAN.admin.push('empsum','wgadjsum');CAN.exec.push('empsum','wgadjsum');CAN.admin.unshift('dbunit');CAN.exec.unshift('dbunit')}}
 if(APP_MODE==='unit'){
  const keep=['dash','dir','ps','survey','docs'];
  const nm={dash:['หน้าหลัก รพ.สต. ของฉัน','หน้าหลัก'],dir:['ข้อมูลอัตรากำลัง (ยืนยัน/แก้ไข)','อัตรากำลัง'],ps:['สำรวจลูกจ้าง พว.วิชาชีพ แพทย์แผนไทย จพ.ทันตกรรม','สำรวจลูกจ้าง'],survey:['สำรวจความต้องการฝึกอบรม ปีงบประมาณ 2570','สำรวจ 2570'],docs:['เอกสาร/แบบฟอร์มต่างๆ ของงานบุคลากร','เอกสาร/แบบฟอร์ม']};
@@ -739,7 +741,7 @@ const GROUPS=['ผู้อำนวยการ รพ.สต.','กลุ่�
 const LEVELS=[['ประเภททั่วไป',['ปฏิบัติงาน','ชำนาญงาน','อาวุโส','ทักษะพิเศษ']],['ประเภทวิชาการ',['ปฏิบัติการ','ชำนาญการ','ชำนาญการพิเศษ','เชี่ยวชาญ','ทรงคุณวุฒิ']]];
 const LVL=LEVELS.flatMap(g=>g[1].map(l=>[g[0],l]));
 const typeOf=l=>(LVL.find(x=>x[1]===l)||[''])[0];
-const st={role:'guest',user:null,view:'dash',msg:'',edit:null,exp:{}};
+const st={role:'guest',user:null,view:APP_MODE==='mgmt'?'gov':'dash',msg:'',edit:null,exp:{}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -2513,7 +2515,7 @@ function govPage(){
  ${rec('ระยะยาว','','<b>แผนทดแทนเกษียณ</b> — ปัจจุบันระบบมีเพียงหมายเหตุเกษียณ '+a.rt.length+' แห่ง ควรเพิ่มข้อมูลปีเกษียณรายบุคคลเพื่อคาดการณ์กำลังพลข้าราชการล่วงหน้า 3–5 ปี')}
  ${rec('ระยะยาว','','<b>ติดตามตัวชี้วัดรายไตรมาส</b> — ข้าราชการต่อกรอบ ('+x.P+'%), จำนวน รพ.สต. ที่ไม่มี ผอ. ('+x.nod.length+'), ข้าราชการ ≤ 2 คน ('+x.g2.length+'), พยาบาลข้าราชการ 0 คน ('+x.gn0.length+')')}
  </ol>
- <div class="actions"><button class="btn sec sm" type="button" data-act="hrcopy" data-t="#govsum">📋 คัดลอกสรุป</button>${canSee()?'<button class="btn sm" type="button" data-act="go" data-i="dir">ดูข้อมูลอัตรากำลังทั้งหมด</button>':''}<button class="btn sec sm" type="button" data-act="go" data-i="dash">ไปหน้าภาพรวมรวมพนักงานจ้าง</button></div>
+ <div class="actions"><button class="btn sec sm" type="button" data-act="hrcopy" data-t="#govsum">📋 คัดลอกสรุป</button>${canSee()?'<button class="btn sm" type="button" data-act="go" data-i="dir">ดูข้อมูลอัตรากำลังทั้งหมด</button>':''}</div>
  <p class="note">นับเฉพาะข้าราชการ จึงต่างจากหน้า "ภาพรวมและข้อมูลเชิงลึกจาก AI" ซึ่งนับข้าราชการ + พนักงานจ้างตามกรอบเป็นการครองกรอบ · วิเคราะห์ด้วยกฎคำนวณจากข้อมูลจริงในระบบ (ยังไม่ได้เชื่อมบริการ <code>/api/ai/insights</code>)</p></div>
  <div class="cols"><div class="glass card"><h2>การกระจายจำนวนข้าราชการต่อ รพ.สต.</h2>${hist}<p class="note">เฉลี่ย ${x.avg.toFixed(1)} คน/แห่ง · มัธยฐาน ${x.med} คน</p><h3>ข้าราชการต่อกรอบ ตามขนาด รพ.สต.</h3>${x.sz.map(pbar).join('')}<h3>ข้าราชการต่อกรอบ รายอำเภอ (ต่ำ → สูง)</h3>${x.am.map(pbar).join('')}</div>
  <div class="glass card"><h2>ข้าราชการแยกตามสายงาน</h2><div class="tw"><table><thead><tr>${['สายงาน','ข้าราชการ (คน)','พนักงานจ้าง (คน)','ข้าราชการ % ของสายงาน'].map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${lnTb}</tbody></table></div><p class="note">ผอ.รพ.สต. นับแยกเป็นสายเดียว จึงไม่รวมในสายพยาบาล/นักวิชาการ/เจ้าพนักงานสาธารณสุข</p>
