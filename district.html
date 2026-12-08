@@ -758,9 +758,10 @@ if(APP_MODE==='dist'){
  const ex=[{id:'frame',p:'dir',t:'กรอบอัตรากำลังข้าราชการ',s:'กรอบข้าราชการ',i:'🏛️'},{id:'emp',p:'dir',t:'อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ (เลือก รพ.สต.)',s:'พนักงานจ้าง',i:'🧑‍🔧'}];
  const ms=MENUS.filter(m=>keep.includes(m.id)).map(m=>m.id==='dash'?{...m,t:'ภาพรวมอำเภอ (รวมทุก รพ.สต. ในอำเภอ)',s:'ภาพรวมอำเภอ'}:m);
  const k=ms.findIndex(m=>m.id==='dir');ms.splice(k+1,0,...ex);
+ ms.splice(ms.findIndex(m=>m.id==='hr'),0,{id:'prpt',t:'รายงานข้อมูลบุคลากร',s:'รายงานบุคลากร',i:'📑'});
  MENUS.splice(0,MENUS.length,...ms);
  for(const r in CAN)CAN[r]=['dash'];
- CAN.admin=keep.concat(['frame','emp']);   /* st.role ของ PM อำเภอ = 'admin' ภายในหน้านี้ แต่ข้อมูลถูกจำกัดที่อำเภอเดียว */
+ CAN.admin=keep.concat(['frame','emp','prpt']);   /* st.role ของ PM อำเภอ = 'admin' ภายในหน้านี้ แต่ข้อมูลถูกจำกัดที่อำเภอเดียว */
 }
 const COURSES=[
 {id:'np',n:'อบรมเวชปฏิบัติสาขาการพยาบาลเวชปฏิบัติทั่วไป (การรักษาโรคเบื้องต้น)',s:'เวชปฏิบัติ'},
@@ -829,6 +830,7 @@ function render(){
   if(v==='prog')bindProg();
   if(v==='empsum')bindEmpSum();
   if(v==='wgadj')bindWgAdj();
+  if(v==='prpt')bindReport();
   {const ap=document.querySelector('.app');if(ap)ap.classList.toggle('wide',!!waWide&&v==='wgadj')}
 }
 function stub(v){const m=MENUS.find(x=>x.id===v);
@@ -1272,7 +1274,7 @@ function dirPdf(){
 if(db){db.ref(EPATH).on('value',snap=>{
  EDITS=snap.val()||{};applyAll();
  const ae=document.activeElement,typing=ae&&ae.closest&&ae.closest('.fl,#wf,#psf,#frf,#emf,#wat');
- if(!typing&&!(st.view==='ps'&&psDirty)&&!(st.view==='frame'&&frDirty)&&!(st.view==='emp'&&emDirty)&&!(st.view==='adj'&&adDirty)&&(st.view==='dir'||st.view==='frame'||st.view==='emp'||st.view==='adj'||st.view==='dash'||st.view==='gov'||st.view==='wg'||st.view==='ps'||st.view==='prog'||st.view==='empsum'||st.view==='wgadj')&&!$('#ud').open)render();
+ if(!typing&&!(st.view==='ps'&&psDirty)&&!(st.view==='frame'&&frDirty)&&!(st.view==='emp'&&emDirty)&&!(st.view==='adj'&&adDirty)&&(st.view==='dir'||st.view==='frame'||st.view==='emp'||st.view==='adj'||st.view==='dash'||st.view==='gov'||st.view==='wg'||st.view==='ps'||st.view==='prog'||st.view==='empsum'||st.view==='wgadj'||st.view==='prpt')&&!$('#ud').open)render();
 },e=>console.warn(fbErr(e)))}
 const eWho=u=>u.ed?`แก้ไขล่าสุดโดย ${esc(u.ed.by)}${u.ed.at?' · '+new Date(u.ed.at).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'}):''}`:'';
 
@@ -2240,11 +2242,84 @@ function myUnit(){if((APP_MODE!=='unit'&&APP_MODE!=='dist')||(st.role!=='staff'&
 const dv=()=>{if(APP_MODE!=='unit')return DATA;const m=myUnit();return m?DATA.filter(d=>d.amphoe===m.a&&(d.unit===m.sn||d.unit===m.u.n)):[]};
 function distLogin(){return `<div class="glass hero"><h1>🏘️ หน้าระดับอำเภอ</h1><p class="sub">สำหรับ PM บุคลากรระดับอำเภอ · ดู แก้ไข และลบข้อมูลของ รพ.สต. ทุกแห่งในอำเภอของท่าน · ระบบบริหารงานบุคคล กองสาธารณสุข อบจ.สกลนคร</p></div>
 <div class="glass card"><h2>เข้าสู่ระบบ</h2><p class="note">ชื่อผู้ใช้และรหัสผ่านเริ่มต้น = เลขประจำอำเภอ 4 หลัก (เช่น 4701) แล้วควรเปลี่ยนรหัสผ่านหลังเข้าใช้ครั้งแรก</p><div class="actions"><button class="btn" type="button" onclick="document.getElementById('lgb').click()">เข้าสู่ระบบ</button></div></div>`}
+/* ===== รายงานข้อมูลบุคลากร (ระดับอำเภอ): ดึงจากกรอบอัตรากำลังข้าราชการ (<รหัส>_fr) และพนักงานจ้าง/จ้างเหมา (<รหัส>_em) ===== */
+let prTab='dir';
+const PR_CATS=[['gov','ข้าราชการ','ข้าราชการ'],
+ ['pP','ลูกจ้าง พกส. สายวิชาชีพ','พกส วิชาชีพ'],['pS','ลูกจ้าง พกส. สายสนับสนุน','พกส สนับสนุน'],
+ ['mP','ลูกจ้างชั่วคราวรายเดือน สายวิชาชีพ','รายเดือน วิชาชีพ'],['mS','ลูกจ้างชั่วคราวรายเดือน สายสนับสนุน','รายเดือน สนับสนุน'],
+ ['dP','ลูกจ้างชั่วคราวรายคาบ/รายวัน สายวิชาชีพ','รายวัน วิชาชีพ'],['dS','ลูกจ้างชั่วคราวรายคาบ/รายวัน สายสนับสนุน','รายวัน สนับสนุน'],
+ ['cP','จ้างเหมาบริการ สายวิชาชีพ','จ้างเหมา วิชาชีพ'],['cS','จ้างเหมาบริการ สายสนับสนุน','จ้างเหมา สนับสนุน']];
+const prNz=t=>String(t||'').replace(/\s+/g,'');
+/* สายวิชาชีพ = ตำแหน่งตรงตามกรอบอัตรากำลัง (FRPOS) · นอกนั้น = สายสนับสนุน */
+const prInFrame=p=>FRPOS.some(x=>prNz(x[0])===prNz(p));
+function prType(t){t=prNz(t);return /เหมา/.test(t)?'c':/รายวัน|รายคาบ/.test(t)?'d':/พกส|พนักงานกระทรวง/.test(t)?'p':/ชั่วคราว|ลจช/.test(t)?'m':''}
+function prData(){
+ const o={dir:[],other:[],vac:0,noFr:[],noEm:[]};PR_CATS.forEach(c=>o[c[0]]=[]);
+ D.slice().sort((x,y)=>x.n.localeCompare(y.n,'th')).forEach(u=>{
+  const fr=frData(u),em=emOf(u),base={a:u.a,u:u.n};
+  if(!fr)o.noFr.push(u.n);
+  else fr.rows.forEach((x,i)=>{
+   const vac=x.nm==='ว่าง',raw=(fr.r.rows||[])[i]||{};if(!x.nm)return;
+   const row={...base,nm:x.nm,pos:x.pos,lv:x.lv,sal:vac||raw.sal==null?null:+raw.sal,vac};
+   if(i===0)o.dir.push(row);
+   if(vac)o.vac++;else o.gov.push(row)});
+  if(!em)o.noEm.push(u.n);
+  else if(!em.none)(em.rows||[]).forEach(x=>{
+   if(!x||!x.nm)return;const t=prType(x.typ);
+   const row={...base,nm:x.nm,pos:x.pos||'ไม่ระบุ',lv:[x.grp,x.hire].filter(Boolean).join(' · '),sal:x.sal!=null&&x.sal!==''?+x.sal:null,typ:x.typ};
+   if(!t)o.other.push(row);else o[t+(prInFrame(x.pos)?'P':'S')].push(row)});
+ });
+ return o}
+const PR_H=['ที่','อำเภอ','รพ.สต.','ชื่อ - สกุล','ตำแหน่ง','ระดับ','เงินเดือน (บาท)'];
+const PR_SH=['ตำแหน่ง','จำนวน (คน)','เงินเดือนรวม (บาท)'];
+const prSal=v=>v==null||isNaN(v)?'-':f2(v);
+const prRows=l=>l.map((r,i)=>[i+1,r.a,r.u,r.nm,r.pos||'-',r.lv||'-',r.sal==null||isNaN(r.sal)?'-':r.sal]);
+/* สรุปจำนวนแยกตามคีย์ (ไม่นับตำแหน่งว่าง) */
+function prSum(list,key){
+ const m=new Map();let n=0,t=0,has=false;
+ list.filter(r=>!r.vac).forEach(r=>{const k=r[key]||'ไม่ระบุ',x=m.get(k)||[0,0,false];x[0]++;n++;if(r.sal!=null&&!isNaN(r.sal)){x[1]+=r.sal;t+=r.sal;x[2]=has=true}m.set(k,x)});
+ const out=[...m].sort((a,b)=>b[1][0]-a[1][0]).map(([k,x])=>[k,x[0],x[2]?x[1]:'-']);
+ out.push(['รวม',n,has?t:'-']);return out}
+function prTable(h,rows,money){
+ return `<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr${r[0]==='รวม'?' class="tot"':''}>${r.map((v,i)=>`<td${i===money?' class="n r" style="text-align:right;width:auto"':''}>${esc(i===money&&typeof v==='number'?f2(v):v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${h.length}">ยังไม่มีข้อมูล</td></tr>`}</tbody></table>`}
+function prSections(k,d){
+ const l=d[k],title=k==='dir'?'รายชื่อ ผอ.รพ.สต.':k==='other'?'พนักงานจ้างที่ไม่ระบุประเภทตามกลุ่มรายงาน':PR_CATS.find(c=>c[0]===k)[1];
+ const s=[{h:'สรุปจำนวนแยกตามตำแหน่ง',head:PR_SH,rows:prSum(l,'pos'),money:2}];
+ if(k==='gov')s.push({h:'สรุปจำนวนแยกตามระดับ',head:['ระดับ',...PR_SH.slice(1)],rows:prSum(l,'lv'),money:2});
+ s.push({h:'รายชื่อ',head:PR_H,rows:prRows(l),money:6});
+ return{title,s}}
+const prHtml=(sec,wrap)=>sec.s.map(x=>`<h3>${x.h}</h3>${wrap?'<div class="tw">':''}${prTable(x.head,x.rows,x.money)}${wrap?'</div>':''}`).join('');
+const prOverview=d=>{const r=PR_CATS.map(c=>[c[1],d[c[0]].length]);if(d.other.length)r.push(['ไม่ระบุประเภท',d.other.length]);r.push(['รวม',r.reduce((a,x)=>a+x[1],0)]);return r};
+function reportPage(){
+ const d=prData();if(prTab==='other'&&!d.other.length)prTab='gov';
+ const b=(k,t)=>`<button type="button" class="btn sm${prTab===k?'':' sec'}" data-pr="${k}" aria-pressed="${prTab===k}">${t}</button>`;
+ const sec=prSections(prTab,d),miss=(t,a)=>a.length?`<details class="insight"><summary>${t} ${a.length} แห่ง</summary>${a.map(esc).join(', ')}</details>`:'';
+ const dirVac=d.dir.filter(r=>r.vac).length;
+ return `<div class="glass hero"><h1>📑 รายงานข้อมูลบุคลากร</h1><p class="sub">อำเภอ${esc(DAM)} · ${D.length} รพ.สต. · ข้อมูลตามที่ รพ.สต. บันทึกล่าสุด</p></div>
+ <div class="glass card">${miss('ยังไม่กรอกกรอบอัตรากำลังข้าราชการ',d.noFr)}${miss('ยังไม่กรอกข้อมูลพนักงานจ้าง',d.noEm)}
+ <h2>1. ผู้อำนวยการ</h2><div class="actions">${b('dir',`รายชื่อ ผอ.รพ.สต. (${d.dir.length-dirVac})`)}</div>
+ <h2>2. บุคลากรทั้งหมด</h2><div class="actions">${PR_CATS.map((c,i)=>b(c[0],`${i+1}) ${c[1]} (${d[c[0]].length})`)).join('')}${d.other.length?b('other',`ไม่ระบุประเภท (${d.other.length})`):''}</div>
+ <h3>สรุปบุคลากรทั้งหมด</h3><div class="tw">${prTable(['ประเภท','จำนวน (คน)'],prOverview(d),-1)}</div></div>
+ <div class="glass card"><h2>${esc(sec.title)}</h2>${prTab==='dir'&&dirVac?`<div class="insight">ตำแหน่ง ผอ. ว่าง ${dirVac} แห่ง (ไม่นับในสรุปจำนวน)</div>`:''}${prTab==='gov'&&d.vac?`<div class="insight">ตำแหน่งข้าราชการว่าง ${d.vac} อัตรา (ไม่แสดงในรายชื่อ)</div>`:''}
+ <div class="actions"><button type="button" class="btn" data-pr="x">📥 ส่งออก Excel (ทุกรายงาน)</button><button type="button" class="btn sec" data-pr="p">🖨️ พิมพ์/PDF รายงานนี้</button></div>${prHtml(sec,true)}</div>`}
+function prXlsx(){
+ const d=prData(),wb=XLSX.utils.book_new();
+ const add=(name,aoa,w)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,name)};
+ add('สรุปภาพรวม',[['สรุปบุคลากรทั้งหมด อำเภอ'+DAM],['ประเภท','จำนวน (คน)'],...prOverview(d)],[44,14]);
+ const keys=[['dir','ผอ รพสต'],...PR_CATS.map(c=>[c[0],c[2]])];if(d.other.length)keys.push(['other','ไม่ระบุประเภท']);
+ keys.forEach(([k,name])=>{const sec=prSections(k,d),aoa=[[sec.title+' อำเภอ'+DAM]];sec.s.forEach(x=>aoa.push([],[x.h],x.head,...x.rows));add(name,aoa,[28,18,32,28,30,36,16])});
+ XLSX.writeFile(wb,'รายงานข้อมูลบุคลากร_อำเภอ'+exSafe(DAM)+'.xlsx')}
+function bindReport(){
+ $('#view').querySelectorAll('[data-pr]').forEach(el=>el.onclick=()=>{const k=el.dataset.pr;
+  if(k==='x')return prXlsx();
+  if(k==='p'){const sec=prSections(prTab,prData());return exPrint(sec.title,'อำเภอ'+esc(DAM)+' · องค์การบริหารส่วนจังหวัดสกลนคร',prHtml(sec),true)}
+  prTab=k;render()})}
 function distView(v){
  if(st.role!=='admin'||!DAM)return distLogin();
  if(v!=='frame')st.frEdit=null;
  if(v==='frame')return distFrame();
  if(v==='wgadj')return wgAdjPage();
+ if(v==='prpt')return reportPage();
  if(v!=='emp')return null;   /* หน้าอื่นใช้หน้าบริหารจัดการเดิม (ข้อมูลถูกกรองเหลือเฉพาะอำเภอ) */
  const u=D.find(x=>x.cd===st.unitSel);
  const bar=`<div class="glass card"><label>🏥 เลือก รพ.สต. ในอำเภอ${esc(DAM)} (${D.length} แห่ง): <select id="admU"><option value="">— เลือก รพ.สต. —</option>${admOpts()}</select></label></div>`;
