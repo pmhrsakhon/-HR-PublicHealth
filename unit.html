@@ -913,6 +913,33 @@ else db.ref('settings/survey2570_open').on('value',snap=>{
 },e=>console.warn('อ่านสถานะเปิด/ปิดรับไม่ได้',e));
 async function setOpen(v){if(!db){try{localStorage.setItem(OKEY,v?'1':'0')}catch(e){}SOPEN=v;return}await db.ref('settings/survey2570_open').set(v)}
 const isAdm=()=>st.role==='admin',intake=()=>SOPEN||isAdm();
+/* ===== เปิด/ปิดการกรอกข้อมูล เมนู "กรอบอัตรากำลังข้าราชการ" และ "อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ" (ฝั่ง รพ.สต.) =====
+   ผู้บริหาร (admin/exec) สั่งที่หน้า mgmt.html เมนู งานบริหารทรัพยากรบุคคล › เปิด-ปิด การกรอกข้อมูล
+   เก็บสถานะที่ Firebase path settings/frame2570_open และ settings/emp2570_open (true หรือไม่มีค่า = เปิด, false = ปิด)
+   ฝั่ง รพ.สต. (unit.html) อ่านค่าแบบเรียลไทม์: ปิด = กรอก/เพิ่ม/ลบ/บันทึกไม่ได้ (ดูข้อมูลและส่งออกไฟล์ได้) · ผู้ดูแลระบบ (admin) ยังกรอกและแก้ไขได้เหมือนระบบเปิด/ปิดรับแบบสำรวจ */
+const GATES={
+ frame:{path:'settings/frame2570_open',key:'hr2570_frame_open',t:'กรอบอัตรากำลังข้าราชการ',ic:'🏛️',open:true},
+ emp:{path:'settings/emp2570_open',key:'hr2570_emp_open',t:'อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ',ic:'🧑‍🔧',open:true}};
+const gateOk=k=>GATES[k].open||isAdm();
+function gateSync(k){
+ try{
+  if(typeof render!=='function'||typeof st==='undefined')return;
+  const v=st.view;
+  if(v==='gate'){render();return}
+  if(APP_MODE==='unit'&&v===k){
+   if((k==='frame'&&frDirty)||(k==='emp'&&emDirty))return;   /* กำลังพิมพ์อยู่: ไม่ re-render เพื่อไม่ให้ข้อมูลหาย (ตอนกดบันทึกระบบจะไม่รับ) */
+   const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#frf,#emf'))return;
+   render()}
+ }catch(e){console.warn(e)}
+}
+Object.keys(GATES).forEach(k=>{const g=GATES[k];
+ if(!db){try{g.open=localStorage.getItem(g.key)!=='0'}catch(e){}}
+ else db.ref(g.path).on('value',snap=>{g.open=snap.val()!==false;gateSync(k)},e=>console.warn('อ่านสถานะเปิด/ปิดการกรอกข้อมูลไม่ได้',e));
+});
+async function setGate(k,v){const g=GATES[k];if(!db){try{localStorage.setItem(g.key,v?'1':'0')}catch(e){}g.open=v;return}await db.ref(g.path).set(v)}
+/* แถบแจ้งสถานะบนหน้ากรอกข้อมูลของ รพ.สต. เมื่อปิดการกรอก */
+const gateNote=k=>GATES[k].open?'':`<div class="glass card"><div class="insight bad" role="status"><b>🔴 ขณะนี้ปิดการกรอกข้อมูลเมนู “${GATES[k].t}”</b><br>${isAdm()?'เจ้าหน้าที่ รพ.สต. กรอก เพิ่ม หรือแก้ไขข้อมูลไม่ได้ (ผู้ดูแลระบบยังกรอกและแก้ไขได้)':'ไม่สามารถกรอก เพิ่ม หรือแก้ไขข้อมูลได้ในขณะนี้ · ยังดูข้อมูลและส่งออกไฟล์ได้ตามปกติ · หากต้องการกรอกหรือแก้ไข โปรดติดต่อผู้บริหารเพื่อขอให้เปิดการกรอกข้อมูล'}</div></div>`;
+
 const intakeBar=()=>{
  const adm=isAdm();
  const note=SOPEN?'':`<div class="insight" role="status" style="border-left-color:var(--bad)"><b>🔴 ขณะนี้ปิดรับข้อมูลแบบสำรวจ</b><br>${adm?'ผู้ใช้อื่นไม่สามารถส่งหรือแก้ไขข้อมูลได้ (ผู้ดูแลระบบยังกรอกและแก้ไขได้)':'ไม่สามารถส่งหรือแก้ไขแบบสำรวจได้ในขณะนี้ หากต้องการกรอกหรือแก้ไขข้อมูล โปรดติดต่อผู้ดูแลระบบ'}</div>`;
@@ -2155,8 +2182,8 @@ async function frSet(u,rec){if(!db){EDITS[FK(u)]=rec;eSave();return}await db.ref
 const frLvOpts=(pos,cur,vac)=>{if(vac)return '<option value="">เลือกระดับ (ตำแหน่งว่าง)</option>'+FRLV.map(l=>`<option${l===cur?' selected':''}>${esc(l)}</option>`).join('');const ln=frLine(pos);return ln?`<option value="">เลือกระดับ (${FRLN[ln]})</option>`+FRL[ln].map(l=>`<option${l===cur?' selected':''}>${esc(l)}</option>`).join(''):'<option value="">เลือกตำแหน่งก่อน</option>'};
 function unitFrame(u){
  frDirty=false;
- const sz=String(u.s||'').trim().toUpperCase(),spec=FRS[sz],ed=canEditUnit(u);
- const head=unitHead('🏛️','กรอบอัตรากำลังข้าราชการ',esc(u.n)+' · กรอกกรอบอัตรากำลังข้าราชการของ รพ.สต. ตามขนาด (S/M/L) · ชื่อ รพ.สต. ขึ้นให้อัตโนมัติ');
+ const sz=String(u.s||'').trim().toUpperCase(),spec=FRS[sz],ed=canEditUnit(u)&&gateOk('frame');
+ const head=unitHead('🏛️','กรอบอัตรากำลังข้าราชการ',esc(u.n)+' · กรอกกรอบอัตรากำลังข้าราชการของ รพ.สต. ตามขนาด (S/M/L) · ชื่อ รพ.สต. ขึ้นให้อัตโนมัติ')+gateNote('frame');
  if(!spec)return head+`<div class="glass card"><div class="insight bad">ไม่พบขนาด (S/M/L) ของ ${esc(u.n)} ในข้อมูล จึงสร้างแบบฟอร์มไม่ได้ กรุณาติดต่อผู้ดูแลระบบ</div></div>`;
  const r=frOf(u),saved=(r&&r.rows)||[],total=spec.reduce((a,g)=>a+g[1].length,0);
  const ro=(l,v,fw)=>`<label${fw?' class="fw"':''}>${l}<input type="text" readonly tabindex="-1" value="${esc(v||'')}" placeholder="—" style="background:var(--acs)"></label>`;
@@ -2259,7 +2286,7 @@ function bindFrame(){
  f.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.target.type==='checkbox')return;e.preventDefault();const a=[...f.querySelectorAll('input[type=text]:not([readonly]),select:not([disabled])')],i=a.indexOf(e.target);if(i>=0&&i<a.length-1)a[i+1].focus()});
  f.addEventListener('focusin',e=>{const t=e.target;if(t.tagName!=='INPUT'||t.readOnly)return;setTimeout(()=>{try{t.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){}},300)});
  f.onsubmit=e=>{
-  e.preventDefault();const err=$('#frerr'),m=myUnit(),u=m&&m.u;
+  e.preventDefault();const err=$('#frerr'),m=myUnit(),u=m&&m.u;if(!gateOk('frame')){err.textContent='ขณะนี้ปิดการกรอกข้อมูลแล้ว ไม่สามารถบันทึกได้';return}
   if(!u){err.textContent='ไม่พบ รพ.สต. ของบัญชีนี้';return}
   if(!canEditUnit(u)){err.textContent='คุณไม่มีสิทธิ์กรอกข้อมูลของ รพ.สต. นี้';return}
   const spec=FRS[String(u.s||'').trim().toUpperCase()],hints=spec.flatMap(g=>g[1].map(h=>[g[0],h]));
@@ -2408,9 +2435,9 @@ function emRow(i,x,dis){
  <label>รวมเงินงบประมาณ (บาท) · คำนวณอัตโนมัติ<input type="text" data-f="tot" readonly tabindex="-1" value="${tot===''?'':f2(tot)}" placeholder="—" style="background:var(--acs)"></label><label>ประกันสังคม (5%) (บาท) · คำนวณอัตโนมัติ<input type="text" data-f="ss" readonly tabindex="-1" value="${ssv}" placeholder="—" style="background:var(--acs)"></label><label>หมายเหตุ<input type="text" data-f="note" autocomplete="off" value="${esc(x.note||'')}"${dis}></label></div></div>`}
 function unitEmp(u){
  emDirty=false;
- const ed=canEditUnit(u),dis=ed?'':' disabled',r=emOf(u),rows=(r&&r.rows)||[],none=!!(r&&r.none);
+ const ed=canEditUnit(u)&&gateOk('emp'),dis=ed?'':' disabled',r=emOf(u),rows=(r&&r.rows)||[],none=!!(r&&r.none);
  const ro=(l,v,fw)=>`<label${fw?' class="fw"':''}>${l}<input type="text" readonly tabindex="-1" value="${esc(v||'')}" placeholder="—" style="background:var(--acs)"></label>`;
- const head=unitHead('🧑‍🔧','อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ',esc(u.n)+' · บัญชีรายชื่อพนักงานจ้าง/จ้างเหมาบริการ ปีงบประมาณ พ.ศ. 2570 · ชื่อ รพ.สต. ขึ้นให้อัตโนมัติ');
+ const head=unitHead('🧑‍🔧','อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ',esc(u.n)+' · บัญชีรายชื่อพนักงานจ้าง/จ้างเหมาบริการ ปีงบประมาณ พ.ศ. 2570 · ชื่อ รพ.สต. ขึ้นให้อัตโนมัติ')+gateNote('emp');
  const who=r?`<div class="insight">✅ กรอกข้อมูลแล้ว · บันทึกล่าสุดโดย ${esc(r.by||'')}${r.at?' · '+esc(fmtAt(r.at)):''} (แก้ไขและบันทึกซ้ำได้)${exBtns('em')}</div>`:'<div class="insight">ยังไม่ได้กรอกข้อมูล · กด “เพิ่มพนักงานจ้าง” ตามจำนวนคน แล้วกด “บันทึกข้อมูล” (ถ้าไม่มีพนักงานจ้างเลย ให้ติ๊กช่องด้านล่าง)</div>';
  const init=rows.length?rows:(none?[]:[{}]);
  return head+`<div class="glass card">${st.msg?`<div class="insight" role="status">${esc(st.msg)}</div>`:''}${who}
@@ -2443,12 +2470,12 @@ function bindEmp(){
    h.innerHTML=emHireOpts(pks,q(r,'grp').value,h.value)}
  });
  f.addEventListener('click',e=>{
-  const b=e.target.closest('[data-em]');if(!b||b.disabled)return;
+  const b=e.target.closest('[data-em]');if(!b||b.disabled||!gateOk('emp'))return;
   if(b.dataset.em==='add'){const d=document.createElement('div');d.innerHTML=emRow(box.children.length,{},'');box.appendChild(d.firstElementChild);emDirty=true;sum();const n=box.lastElementChild.querySelector('input');if(n)n.focus()}
   else if(b.dataset.em==='del'){const r=b.closest('.emr');if(!confirm('ลบแถวนี้ ?'))return;r.remove();renum();emDirty=true;sum()}
  });
  f.onsubmit=e=>{
-  e.preventDefault();const err=$('#emerr'),m=myUnit(),u=m&&m.u;
+  e.preventDefault();const err=$('#emerr'),m=myUnit(),u=m&&m.u;if(!gateOk('emp')){err.textContent='ขณะนี้ปิดการกรอกข้อมูลแล้ว ไม่สามารถบันทึกได้';return}
   if(!u){err.textContent='ไม่พบ รพ.สต. ของบัญชีนี้';return}
   if(!canEditUnit(u)){err.textContent='คุณไม่มีสิทธิ์กรอกข้อมูลของ รพ.สต. นี้';return}
   const none=$('#emnone').checked,rows=[];let bad='';

@@ -693,6 +693,7 @@ const MENUS=[
 {id:'empsum',p:'hr',t:'สรุปอัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ (ทุก รพ.สต.)',s:'สรุปพนักงานจ้าง',i:'🧑‍🔧'},
 {id:'wgadjsum',p:'hr',t:'บัญชีรายละเอียดการปรับค่าจ้าง พนักงานจ้าง พกส. และ ลจช.',s:'ปรับค่าจ้าง พกส./ลจช.',i:'💵'},
 {id:'prog',p:'hr',t:'รายงานความก้าวหน้าการกรอกข้อมูล',s:'ความก้าวหน้า',i:'📋'},
+{id:'gate',p:'hr',t:'เปิด-ปิด การกรอกข้อมูล (ฝั่ง รพ.สต.)',s:'เปิด-ปิดการกรอก',i:'🔒'},
 {id:'hrd',t:'พัฒนาบุคลากรและศูนย์การเรียนรู้',s:'อบรม',i:'🎓'},
 {id:'survey',p:'hrd',t:'สำรวจความต้องการฝึกอบรม ปีงบประมาณ 2570',s:'สำรวจ 2570',i:'📝'},
 {id:'wel',t:'สวัสดิการและบริการ',s:'สวัสดิการ',i:'🛠️'},
@@ -707,7 +708,7 @@ if(APP_MODE==='mgmt'){CAN.staff=['gov'];
  /* หน้าผู้บริหาร: ไม่แสดงเมนู ภาพรวมและข้อมูลเชิงลึกจาก AI (หน้า รพ.สต. ยังใช้หน้าหลักของตนอยู่) */
  {const k=MENUS.findIndex(m=>m.id==='dash');if(k>=0)MENUS.splice(k,1);for(const r in CAN)CAN[r]=CAN[r].filter(x=>x!=='dash')}
  /* หน้าผู้บริหาร: ไม่แสดงเมนู เอกสาร/แบบฟอร์มต่างๆ ของงานบุคลากร (หน้า รพ.สต. ยังใช้อยู่) */
- {const k=MENUS.findIndex(m=>m.id==='docs');if(k>=0)MENUS.splice(k,1);for(const r in CAN)CAN[r]=CAN[r].filter(x=>x!=='docs');CAN.admin.push('empsum','wgadjsum');CAN.exec.push('empsum','wgadjsum');CAN.admin.unshift('dbunit');CAN.exec.unshift('dbunit')}}
+ {const k=MENUS.findIndex(m=>m.id==='docs');if(k>=0)MENUS.splice(k,1);for(const r in CAN)CAN[r]=CAN[r].filter(x=>x!=='docs');CAN.admin.push('empsum','wgadjsum','gate');CAN.exec.push('empsum','wgadjsum','gate');CAN.admin.unshift('dbunit');CAN.exec.unshift('dbunit')}}
 if(APP_MODE==='unit'){
  const keep=['dash','dir','ps','survey','docs'];
  const nm={dash:['หน้าหลัก รพ.สต. ของฉัน','หน้าหลัก'],dir:['ข้อมูลอัตรากำลัง (ยืนยัน/แก้ไข)','อัตรากำลัง'],ps:['สำรวจลูกจ้าง พว.วิชาชีพ แพทย์แผนไทย จพ.ทันตกรรม','สำรวจลูกจ้าง'],survey:['สำรวจความต้องการฝึกอบรม ปีงบประมาณ 2570','สำรวจ 2570'],docs:['เอกสาร/แบบฟอร์มต่างๆ ของงานบุคลากร','เอกสาร/แบบฟอร์ม']};
@@ -774,7 +775,7 @@ function go(id){
 }
 function render(){
  const v=st.view;
- $('#view').innerHTML=(APP_MODE==='unit'?unitView(v):null)??(v==='dash'?dash():v==='gov'?govPage():v==='hr'?hrPage():v==='hrd'?hrdPage():v==='survey'?survey():v==='dir'?dirPage():v==='wg'?wgPage():v==='ps'?psPage():v==='prog'?progPage():v==='empsum'?empSumPage():v==='wgadjsum'?wgAdjSumPage():v==='dbunit'?dbUnitPage():v==='users'?usersPage():v==='rep'?repPage():stub(v));
+ $('#view').innerHTML=(APP_MODE==='unit'?unitView(v):null)??(v==='dash'?dash():v==='gov'?govPage():v==='hr'?hrPage():v==='hrd'?hrdPage():v==='survey'?survey():v==='dir'?dirPage():v==='wg'?wgPage():v==='ps'?psPage():v==='prog'?progPage():v==='empsum'?empSumPage():v==='wgadjsum'?wgAdjSumPage():v==='gate'?gatePage():v==='dbunit'?dbUnitPage():v==='users'?usersPage():v==='rep'?repPage():stub(v));
  if(v==='survey')bindSurvey();
  if(v==='dir')bindDir();
  if(v==='wg')bindWg();
@@ -878,6 +879,61 @@ else db.ref('settings/survey2570_open').on('value',snap=>{
 },e=>console.warn('อ่านสถานะเปิด/ปิดรับไม่ได้',e));
 async function setOpen(v){if(!db){try{localStorage.setItem(OKEY,v?'1':'0')}catch(e){}SOPEN=v;return}await db.ref('settings/survey2570_open').set(v)}
 const isAdm=()=>st.role==='admin',intake=()=>SOPEN||isAdm();
+/* ===== เปิด/ปิดการกรอกข้อมูล เมนู "กรอบอัตรากำลังข้าราชการ" และ "อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ" (ฝั่ง รพ.สต.) =====
+   ผู้บริหาร (admin/exec) สั่งที่หน้า mgmt.html เมนู งานบริหารทรัพยากรบุคคล › เปิด-ปิด การกรอกข้อมูล
+   เก็บสถานะที่ Firebase path settings/frame2570_open และ settings/emp2570_open (true หรือไม่มีค่า = เปิด, false = ปิด)
+   ฝั่ง รพ.สต. (unit.html) อ่านค่าแบบเรียลไทม์: ปิด = กรอก/เพิ่ม/ลบ/บันทึกไม่ได้ (ดูข้อมูลและส่งออกไฟล์ได้) · ผู้ดูแลระบบ (admin) ยังกรอกและแก้ไขได้เหมือนระบบเปิด/ปิดรับแบบสำรวจ */
+const GATES={
+ frame:{path:'settings/frame2570_open',key:'hr2570_frame_open',t:'กรอบอัตรากำลังข้าราชการ',ic:'🏛️',open:true},
+ emp:{path:'settings/emp2570_open',key:'hr2570_emp_open',t:'อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ',ic:'🧑‍🔧',open:true}};
+const gateOk=k=>GATES[k].open||isAdm();
+function gateSync(k){
+ try{
+  if(typeof render!=='function'||typeof st==='undefined')return;
+  const v=st.view;
+  if(v==='gate'){render();return}
+  if(APP_MODE==='unit'&&v===k){
+   if((k==='frame'&&frDirty)||(k==='emp'&&emDirty))return;   /* กำลังพิมพ์อยู่: ไม่ re-render เพื่อไม่ให้ข้อมูลหาย (ตอนกดบันทึกระบบจะไม่รับ) */
+   const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#frf,#emf'))return;
+   render()}
+ }catch(e){console.warn(e)}
+}
+Object.keys(GATES).forEach(k=>{const g=GATES[k];
+ if(!db){try{g.open=localStorage.getItem(g.key)!=='0'}catch(e){}}
+ else db.ref(g.path).on('value',snap=>{g.open=snap.val()!==false;gateSync(k)},e=>console.warn('อ่านสถานะเปิด/ปิดการกรอกข้อมูลไม่ได้',e));
+});
+async function setGate(k,v){const g=GATES[k];if(!db){try{localStorage.setItem(g.key,v?'1':'0')}catch(e){}g.open=v;return}await db.ref(g.path).set(v)}
+/* แถบแจ้งสถานะบนหน้ากรอกข้อมูลของ รพ.สต. เมื่อปิดการกรอก */
+const gateNote=k=>GATES[k].open?'':`<div class="glass card"><div class="insight bad" role="status"><b>🔴 ขณะนี้ปิดการกรอกข้อมูลเมนู “${GATES[k].t}”</b><br>${isAdm()?'เจ้าหน้าที่ รพ.สต. กรอก เพิ่ม หรือแก้ไขข้อมูลไม่ได้ (ผู้ดูแลระบบยังกรอกและแก้ไขได้)':'ไม่สามารถกรอก เพิ่ม หรือแก้ไขข้อมูลได้ในขณะนี้ · ยังดูข้อมูลและส่งออกไฟล์ได้ตามปกติ · หากต้องการกรอกหรือแก้ไข โปรดติดต่อผู้บริหารเพื่อขอให้เปิดการกรอกข้อมูล'}</div></div>`;
+/* หน้า เปิด-ปิด การกรอกข้อมูล (ฝั่งผู้บริหาร) */
+function gatePage(){
+ const can=st.role==='admin'||st.role==='exec',n=D.length;
+ const done={
+  frame:D.filter(u=>{const r=frOf(u);return r&&r.rows&&r.rows.length}).length,
+  emp:D.filter(u=>{const r=emOf(u);return r&&(r.none||(r.rows&&r.rows.length))}).length};
+ const nOpen=Object.keys(GATES).filter(k=>GATES[k].open).length;
+ const card=k=>{const g=GATES[k],o=g.open;
+  return `<div class="glass card"><h2>${g.ic} ${g.t}</h2>
+  <p class="note" style="margin:0 0 10px">ควบคุมการกรอกข้อมูลในเมนู “${g.t}” ของเว็บฝั่ง รพ.สต. ทั้ง ${n} แห่ง · มีผลทันทีแบบเรียลไทม์</p>
+  <div class="insight${o?'':' bad'}"><b>สถานะ: ${o?'🟢 เปิดให้กรอกข้อมูล':'🔴 ปิดการกรอกข้อมูล'}</b><br><small>${o?'รพ.สต. กรอก เพิ่ม แก้ไข และบันทึกข้อมูลได้':'รพ.สต. กรอก เพิ่ม ลบ แก้ไข และบันทึกข้อมูลไม่ได้ (ยังดูข้อมูลและส่งออกไฟล์ได้)'}</small></div>
+  ${can?`<div class="actions" style="margin:10px 0"><button class="btn sm" type="button" data-act="gset" data-k="${k}" data-v="1"${o?' disabled':''}>🟢 เปิดการกรอกข้อมูล</button><button class="btn sec sm" type="button" data-act="gset" data-k="${k}" data-v="0"${o?'':' disabled'} style="color:var(--bad);border-color:currentColor">🔴 ปิดการกรอกข้อมูล</button></div>`:''}
+  <p class="note" style="margin:0">ขณะนี้ รพ.สต. กรอกข้อมูลแล้ว <b>${done[k]}</b> จาก ${n} แห่ง</p></div>`};
+ return `<div class="glass hero"><h1>🔒 เปิด-ปิด การกรอกข้อมูล (ฝั่ง รพ.สต.)</h1><p class="sub">สั่งเปิดหรือปิดการกรอกข้อมูลของเมนู “กรอบอัตรากำลังข้าราชการ” และ “อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ” ในเว็บ รพ.สต. · เปิด = กรอกหรือเพิ่มข้อมูลได้ · ปิด = กรอกหรือเพิ่มข้อมูลไม่ได้ · ขอบเขต: ${SCOPE[st.role]}</p><div class="hchips"><span>${n} รพ.สต.</span><span>เปิดอยู่ ${nOpen}/2 เมนู</span></div></div>
+ ${db?'':'<div class="glass card"><div class="insight bad">เชื่อมต่อฐานข้อมูลกลาง (Firebase) ไม่ได้ การตั้งค่านี้จะมีผลเฉพาะในเครื่องนี้ และไม่ส่งไปยังหน้า รพ.สต.</div></div>'}
+ ${can?`<div class="glass card"><div class="actions" style="margin:0"><button class="btn sm" type="button" data-act="gset" data-k="all" data-v="1">🟢 เปิดทั้ง 2 เมนู</button><button class="btn sec sm" type="button" data-act="gset" data-k="all" data-v="0" style="color:var(--bad);border-color:currentColor">🔴 ปิดทั้ง 2 เมนู</button></div></div>`:''}
+ ${card('frame')}${card('emp')}
+ <div class="glass card"><p class="note" style="margin:0"><b>หมายเหตุ:</b> เมื่อปิดการกรอก เจ้าหน้าที่ รพ.สต. ที่กำลังเปิดหน้าอยู่จะเห็นแถบแจ้งและช่องกรอกถูกล็อกทันที (ถ้ากำลังพิมพ์ค้างอยู่ ระบบจะไม่รับการบันทึก) · ข้อมูลที่กรอกไว้แล้วไม่หาย · ผู้ดูแลระบบ (admin) ยังกรอกและแก้ไขได้ตามปกติ</p></div>`;
+}
+function gateAct(b){
+ if(!(st.role==='admin'||st.role==='exec'))return;
+ const k=b.dataset.k,v=b.dataset.v==='1',ks=k==='all'?Object.keys(GATES):[k];
+ if(!ks.every(x=>GATES[x]))return;
+ const nm=ks.map(x=>'“'+GATES[x].t+'”').join(' และ ');
+ const msg=v?'เปิดการกรอกข้อมูล '+nm+' ?\nเจ้าหน้าที่ รพ.สต. จะกรอกและเพิ่มข้อมูลได้':'ปิดการกรอกข้อมูล '+nm+' ?\nเจ้าหน้าที่ รพ.สต. จะกรอก เพิ่ม หรือแก้ไขข้อมูลไม่ได้ จนกว่าจะเปิดอีกครั้ง';
+ if(!confirm(msg))return;
+ Promise.all(ks.map(x=>setGate(x,v))).then(()=>render()).catch(e=>alert('บันทึกสถานะไม่สำเร็จ: '+(typeof fbErr==='function'?fbErr(e):(e&&e.message)||e)));
+}
+
 const intakeBar=()=>{
  const adm=isAdm();
  const note=SOPEN?'':`<div class="insight" role="status" style="border-left-color:var(--bad)"><b>🔴 ขณะนี้ปิดรับข้อมูลแบบสำรวจ</b><br>${adm?'ผู้ใช้อื่นไม่สามารถส่งหรือแก้ไขข้อมูลได้ (ผู้ดูแลระบบยังกรอกและแก้ไขได้)':'ไม่สามารถส่งหรือแก้ไขแบบสำรวจได้ในขณะนี้ หากต้องการกรอกหรือแก้ไขข้อมูล โปรดติดต่อผู้ดูแลระบบ'}</div>`;
@@ -1103,7 +1159,8 @@ $('#view').addEventListener('input',e=>{
 $('#view').onclick=e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if((a==='sopen'||a==='sclose')&&!isAdm()||(a==='edit'||a==='cancel')&&!(canEdit()&&intake())||(a==='del'&&!canDel()||(a==='clear'||a==='demo')&&st.role!=='admin')||a.startsWith('u_')&&st.role!=='admin')return;
- if(a.startsWith('u_'))return userAct(a,b);
+ if(a==='gset'){gateAct(b);return}
+  if(a.startsWith('u_'))return userAct(a,b);
  if(a==='uedit')openEdit(+b.dataset.i);
   else if(a==='uconf')uConf(+b.dataset.i);
   else if(a==='dpdf'){if(canSee())dirPdf()}
@@ -1277,7 +1334,7 @@ function dirPdf(){
 if(db){db.ref(EPATH).on('value',snap=>{
  EDITS=snap.val()||{};applyAll();
  const ae=document.activeElement,typing=ae&&ae.closest&&ae.closest('.fl,#wf,#psf,#frf,#emf');
- if(!typing&&!(st.view==='ps'&&psDirty)&&!(st.view==='frame'&&frDirty)&&!(st.view==='emp'&&emDirty)&&(st.view==='dir'||st.view==='frame'||st.view==='emp'||st.view==='dash'||st.view==='gov'||st.view==='wg'||st.view==='ps'||st.view==='prog'||st.view==='empsum'||st.view==='wgadjsum'||st.view==='dbunit')&&!$('#ud').open)render();
+ if(!typing&&!(st.view==='ps'&&psDirty)&&!(st.view==='frame'&&frDirty)&&!(st.view==='emp'&&emDirty)&&(st.view==='dir'||st.view==='frame'||st.view==='emp'||st.view==='dash'||st.view==='gov'||st.view==='wg'||st.view==='ps'||st.view==='prog'||st.view==='gate'||st.view==='empsum'||st.view==='wgadjsum'||st.view==='dbunit')&&!$('#ud').open)render();
 },e=>console.warn(fbErr(e)))}
 const eWho=u=>u.ed?`แก้ไขล่าสุดโดย ${esc(u.ed.by)}${u.ed.at?' · '+new Date(u.ed.at).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'}):''}`:'';
 
@@ -2587,8 +2644,8 @@ async function frSet(u,rec){if(!db){EDITS[FK(u)]=rec;eSave();return}await db.ref
 const frLvOpts=(pos,cur,vac)=>{if(vac)return '<option value="">เลือกระดับ (ตำแหน่งว่าง)</option>'+FRLV.map(l=>`<option${l===cur?' selected':''}>${esc(l)}</option>`).join('');const ln=frLine(pos);return ln?`<option value="">เลือกระดับ (${FRLN[ln]})</option>`+FRL[ln].map(l=>`<option${l===cur?' selected':''}>${esc(l)}</option>`).join(''):'<option value="">เลือกตำแหน่งก่อน</option>'};
 function unitFrame(u){
  frDirty=false;
- const sz=String(u.s||'').trim().toUpperCase(),spec=FRS[sz],ed=canEditUnit(u);
- const head=unitHead('🏛️','กรอบอัตรากำลังข้าราชการ',esc(u.n)+' · กรอกกรอบอัตรากำลังข้าราชการของ รพ.สต. ตามขนาด (S/M/L) · ชื่อ รพ.สต. ขึ้นให้อัตโนมัติ');
+ const sz=String(u.s||'').trim().toUpperCase(),spec=FRS[sz],ed=canEditUnit(u)&&gateOk('frame');
+ const head=unitHead('🏛️','กรอบอัตรากำลังข้าราชการ',esc(u.n)+' · กรอกกรอบอัตรากำลังข้าราชการของ รพ.สต. ตามขนาด (S/M/L) · ชื่อ รพ.สต. ขึ้นให้อัตโนมัติ')+gateNote('frame');
  if(!spec)return head+`<div class="glass card"><div class="insight bad">ไม่พบขนาด (S/M/L) ของ ${esc(u.n)} ในข้อมูล จึงสร้างแบบฟอร์มไม่ได้ กรุณาติดต่อผู้ดูแลระบบ</div></div>`;
  const r=frOf(u),saved=(r&&r.rows)||[],total=spec.reduce((a,g)=>a+g[1].length,0);
  const ro=(l,v,fw)=>`<label${fw?' class="fw"':''}>${l}<input type="text" readonly tabindex="-1" value="${esc(v||'')}" placeholder="—" style="background:var(--acs)"></label>`;
@@ -2622,7 +2679,7 @@ function bindFrame(){
  f.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.target.type==='checkbox')return;e.preventDefault();const a=[...f.querySelectorAll('input[type=text]:not([readonly]),select:not([disabled])')],i=a.indexOf(e.target);if(i>=0&&i<a.length-1)a[i+1].focus()});
  f.addEventListener('focusin',e=>{const t=e.target;if(t.tagName!=='INPUT'||t.readOnly)return;setTimeout(()=>{try{t.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){}},300)});
  f.onsubmit=e=>{
-  e.preventDefault();const err=$('#frerr'),m=myUnit(),u=m&&m.u;
+  e.preventDefault();const err=$('#frerr'),m=myUnit(),u=m&&m.u;if(!gateOk('frame')){err.textContent='ขณะนี้ปิดการกรอกข้อมูลแล้ว ไม่สามารถบันทึกได้';return}
   if(!u){err.textContent='ไม่พบ รพ.สต. ของบัญชีนี้';return}
   if(!canEditUnit(u)){err.textContent='คุณไม่มีสิทธิ์กรอกข้อมูลของ รพ.สต. นี้';return}
   const spec=FRS[String(u.s||'').trim().toUpperCase()],hints=spec.flatMap(g=>g[1].map(h=>[g[0],h]));
@@ -2664,9 +2721,9 @@ function emRow(i,x,dis){
  <div class="fr4"><label>รวมเงินงบประมาณ (บาท) · คำนวณอัตโนมัติ<input type="text" data-f="tot" readonly tabindex="-1" value="${tot===''?'':f2(tot)}" placeholder="—" style="background:var(--acs)"></label><label>ประกันสังคม (5%) (บาท) · คำนวณอัตโนมัติ<input type="text" data-f="ss" readonly tabindex="-1" value="${ss===''?'':f2(ss)}" placeholder="—" style="background:var(--acs)"></label><label>หมายเหตุ<input type="text" data-f="note" autocomplete="off" value="${esc(x.note||'')}"${dis}></label></div></div>`}
 function unitEmp(u){
  emDirty=false;
- const ed=canEditUnit(u),dis=ed?'':' disabled',r=emOf(u),rows=(r&&r.rows)||[],none=!!(r&&r.none);
+ const ed=canEditUnit(u)&&gateOk('emp'),dis=ed?'':' disabled',r=emOf(u),rows=(r&&r.rows)||[],none=!!(r&&r.none);
  const ro=(l,v,fw)=>`<label${fw?' class="fw"':''}>${l}<input type="text" readonly tabindex="-1" value="${esc(v||'')}" placeholder="—" style="background:var(--acs)"></label>`;
- const head=unitHead('🧑‍🔧','อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ',esc(u.n)+' · บัญชีรายชื่อพนักงานจ้าง/จ้างเหมาบริการ ปีงบประมาณ พ.ศ. 2570 · ชื่อ รพ.สต. ขึ้นให้อัตโนมัติ');
+ const head=unitHead('🧑‍🔧','อัตรากำลังพนักงานจ้าง/จ้างเหมาบริการ',esc(u.n)+' · บัญชีรายชื่อพนักงานจ้าง/จ้างเหมาบริการ ปีงบประมาณ พ.ศ. 2570 · ชื่อ รพ.สต. ขึ้นให้อัตโนมัติ')+gateNote('emp');
  const who=r?`<div class="insight">✅ กรอกข้อมูลแล้ว · บันทึกล่าสุดโดย ${esc(r.by||'')}${r.at?' · '+esc(fmtAt(r.at)):''} (แก้ไขและบันทึกซ้ำได้)</div>`:'<div class="insight">ยังไม่ได้กรอกข้อมูล · กด “เพิ่มพนักงานจ้าง” ตามจำนวนคน แล้วกด “บันทึกข้อมูล” (ถ้าไม่มีพนักงานจ้างเลย ให้ติ๊กช่องด้านล่าง)</div>';
  const init=rows.length?rows:(none?[]:[{}]);
  return head+`<div class="glass card">${st.msg?`<div class="insight" role="status">${esc(st.msg)}</div>`:''}${who}
@@ -2694,12 +2751,12 @@ function bindEmp(){
   if(OT.includes(t.dataset.f)){const o=q(r,t.dataset.f+'O');o.hidden=t.value!==EMO;if(!o.hidden)o.focus()}
  });
  f.addEventListener('click',e=>{
-  const b=e.target.closest('[data-em]');if(!b||b.disabled)return;
+  const b=e.target.closest('[data-em]');if(!b||b.disabled||!gateOk('emp'))return;
   if(b.dataset.em==='add'){const d=document.createElement('div');d.innerHTML=emRow(box.children.length,{},'');box.appendChild(d.firstElementChild);emDirty=true;sum();const n=box.lastElementChild.querySelector('input');if(n)n.focus()}
   else if(b.dataset.em==='del'){const r=b.closest('.emr');if(!confirm('ลบแถวนี้ ?'))return;r.remove();renum();emDirty=true;sum()}
  });
  f.onsubmit=e=>{
-  e.preventDefault();const err=$('#emerr'),m=myUnit(),u=m&&m.u;
+  e.preventDefault();const err=$('#emerr'),m=myUnit(),u=m&&m.u;if(!gateOk('emp')){err.textContent='ขณะนี้ปิดการกรอกข้อมูลแล้ว ไม่สามารถบันทึกได้';return}
   if(!u){err.textContent='ไม่พบ รพ.สต. ของบัญชีนี้';return}
   if(!canEditUnit(u)){err.textContent='คุณไม่มีสิทธิ์กรอกข้อมูลของ รพ.สต. นี้';return}
   const none=$('#emnone').checked,rows=[];let bad='';
